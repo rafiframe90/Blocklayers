@@ -67,6 +67,15 @@ export function stateText(c: Cell) {
   if (s === 'front') return `front facing ${d}`;
   if (s === 'log') return c.h ? `lying ${c.f % 2 ? 'east to west' : 'north to south'}` : '';
   if (s === 'lantern') return c.h ? 'hanging' : '';
+  if (c.id === 'repeater') return `arrow ${d}, ${c.h + 1} tick${c.h ? `s, tap ${c.h} time${c.h > 1 ? 's' : ''}` : ''}`;
+  if (c.id === 'comparator') return `arrow ${d}${c.h ? ', subtract' : ''}`;
+  if (c.id === 'rail') return c.f % 2 ? 'east to west' : 'north to south';
+  if (s === 'piston' || s === 'observer') return c.h === 1 ? 'facing up' : c.h === 2 ? 'facing down' : `facing ${d}`;
+  if (s === 'lever' || s === 'button' || c.id === 'redstone_torch') return (c.id === 'redstone_torch') === !!c.h ? `on the block to the ${d}` : s === 'torch' ? '' : 'on the floor';
+  if (s === 'hopper') return c.h ? `spout ${d}` : 'spout down';
+  if (s === 'bed') return `${c.h ? 'pillow end' : 'foot end'}, pillow ${d}`;
+  if (s === 'sign') return `on the block to the ${d}`;
+  if (s === 'gate') return c.f % 2 ? 'across north to south' : 'across east to west';
   return '';
 }
 export const cellName = (c: Cell) => { const t = stateText(c); return BLOCK.get(c.id)!.name + (t ? ` (${t})` : ''); };

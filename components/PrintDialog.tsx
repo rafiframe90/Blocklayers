@@ -5,6 +5,8 @@ import { countBlocks, type Axis, type Build, type Count } from '@/lib/build';
 import { codeFor, drawGrid } from '@/lib/draw';
 import { fromNames, gridSize, labels, layerCells, layerCoord, layerCount, orderText, rowSteps, sideNames, viewText, type View } from '@/lib/layers';
 import { Camera3D } from '@/lib/scene';
+import { PROJECT } from '@/lib/projects';
+import GuideText from './GuideText';
 import Materials from './Materials';
 
 interface Part { title: string; img: string; w: number; h: number }
@@ -20,6 +22,7 @@ export default function PrintDialog({ build, start, onClose }: { build: Build; s
   const [pieces, setPieces] = useState<Piece[]>([]), [hero, setHero] = useState<string | null>(null), [done, setDone] = useState(0), [ready, setReady] = useState(false), [no3d, setNo3d] = useState(false);
   const all = useMemo(() => countBlocks(build.cells.values()), [build]);
   const codes = useMemo(() => new Map(all.map((c, i) => [c.id, codeFor(i)])), [all]);
+  const guide = PROJECT.get(build.guide)?.guide;
   const withCodes = mode === 'mono' || codesOn;
   const dlg = useRef<HTMLDivElement>(null);
   const picked = full.filter((l) => l + 1 >= range[0] && l + 1 <= range[1]);
@@ -78,7 +81,7 @@ export default function PrintDialog({ build, start, onClose }: { build: Build; s
           <p className="note">{picked.length} {picked.length === 1 ? 'layer' : 'layers'} with blocks. Empty layers are skipped.</p>
         </fieldset>
         <fieldset><legend>On the page</legend>
-          {check('Cover with materials list', cover, setCover)}{check('Written steps, row by row', steps, setSteps)}{check('3D picture of the build so far', shots, setShots, no3d)}{check('Faint previous layer', ghost, setGhost)}
+          {check(guide ? 'Cover, materials and guide' : 'Cover with materials list', cover, setCover)}{check('Written steps, row by row', steps, setSteps)}{check('3D picture of the build so far', shots, setShots, no3d)}{check('Faint previous layer', ghost, setGhost)}
           <label className="row">Layers per page<select className="field" value={per} onChange={(e) => setPer(Number(e.target.value) as 1 | 2)}><option value={1}>1</option><option value={2}>2</option></select></label>
           <label className="row">Paper<select className="field" value={paper} onChange={(e) => setPaper(e.target.value as 'A4')}><option value="A4">A4</option><option value="letter">US Letter</option></select></label>
         </fieldset>
@@ -92,6 +95,7 @@ export default function PrintDialog({ build, start, onClose }: { build: Build; s
           <p>Build along {view.axis.toUpperCase()}, {orderText(view).toLowerCase()}. {viewText(view)} The numbers across are {lab.colAxis} and the numbers down are {lab.rowAxis}. Left is {names[0].toLowerCase()} and right is {names[1].toLowerCase()}. A heavy line marks every 5 blocks.</p>
           <h2>Materials</h2><Materials list={all} codes={withCodes ? codes : undefined} />
         </section>}
+        {cover && guide && <section className="sheet"><h2>{build.name}: build guide</h2><GuideText guide={guide} /></section>}
         {sheets.map((s) => <section className={'sheet per' + per} key={s[0].layer}>{s.map((q) => (
           <article className="piece" key={q.layer}>
             <header><h2>Layer {q.layer + 1} <span>of {n}</span></h2><p>{q.name} · {viewText(view)}</p></header>

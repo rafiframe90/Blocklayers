@@ -1,5 +1,5 @@
-import { BLOCK, canFlip, canTurn } from '@/lib/blocks';
-import { key, type Axis, type Build, type Cell, type Vec } from '@/lib/build';
+import { BLOCK, canTurn, isPair, settings } from '@/lib/blocks';
+import { key, other, type Axis, type Build, type Cell, type Vec } from '@/lib/build';
 import { axisIndex } from '@/lib/layers';
 
 export type Tool = 'place' | 'erase' | 'paint' | 'fill' | 'box' | 'select' | 'pick' | 'paste';
@@ -8,7 +8,7 @@ export interface Brush { id: string; f: number; h: number; mirrorX: boolean; mir
 
 export function brushCell(b: Brush): Cell {
   const d = BLOCK.get(b.id)!;
-  return { id: b.id, f: canTurn(d) ? b.f : 0, h: canFlip(d) ? b.h : 0 };
+  return { id: b.id, f: canTurn(d) ? b.f : 0, h: b.h < settings(d).length ? b.h : 0 };
 }
 const flipF = (f: number, x: boolean, z: boolean) => (x && f % 2 ? 4 - f : z && !(f % 2) ? 2 - f : f);
 
@@ -61,14 +61,14 @@ export function clear(b: Build, lo: Vec, hi: Vec) {
 }
 const split = (k: number): Vec => [k % 128, Math.floor(k / 16384), Math.floor(k / 128) % 128];
 export function paste(b: Build, c: Clipboard, at: Vec) {
-  const door = (q: Cell) => BLOCK.get(q.id)!.shape === 'door';
+  const pair = (q: Cell) => isPair(BLOCK.get(q.id));
   const has = new Map(c.cells);
   b.edit(() => {
     for (const [k, q] of c.cells) {
       const [x, y, z] = split(k);
-      // Half a door cannot be pasted by itself. The lower half brings the upper one.
-      if (door(q) && q.h) { continue; }
-      if (door(q) && !has.has(key(x, y + 1, z))) continue;
+      // Half a door or bed cannot be pasted by itself. The first half brings the other.
+      if (pair(q) && q.h) continue;
+      if (pair(q)) { const o = other(q, [x, y, z]); if (o.some((v) => v < 0) || !has.has(key(...o))) continue; }
       b.set(at[0] + x, at[1] + y, at[2] + z, q);
     }
   });

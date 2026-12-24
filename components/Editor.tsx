@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Build, countBlocks, parseSaved, type Axis, type Vec } from '@/lib/build';
-import { BLOCK } from '@/lib/blocks';
+import { BLOCK, isPair, settings } from '@/lib/blocks';
 import { fromNames, layerCells, layerCoord, layerCount, layerOf, orderText, viewText, type View } from '@/lib/layers';
-import { SAMPLES } from '@/lib/samples';
+import { PROJECT } from '@/lib/projects';
 import type { Hit } from '@/lib/scene';
 import { download, lastId, loadLocal, newId, saveLocal } from '@/lib/storage';
 import { brushCell, clear, copy, fillBox, flood, paste, put, span, turnClip, type Brush, type Clipboard, type Tool } from './actions';
+import GuideText from './GuideText';
 import BuildsDialog from './BuildsDialog';
 import LayerView from './LayerView';
 import Materials from './Materials';
@@ -19,12 +20,15 @@ const TOOLS: [Tool, string, string, string][] = [
   ['paint', 'Swap', 'P', 'Click a block to change it to the chosen one.'], ['fill', 'Fill', 'G', 'Changes all touching blocks of the same kind. On a layer it also fills empty space.'],
   ['box', 'Box', 'U', 'Two corners make a box, wall or floor.'], ['select', 'Select', 'S', 'Two corners select an area to copy, move or delete.'], ['pick', 'Pick', 'I', 'Click a block to use that block.'],
 ];
-type Tab = '3d' | 'layer' | 'blocks' | 'list';
+type Tab = '3d' | 'layer' | 'blocks' | 'list' | 'guide';
 
+/** Opens what the address asks for: a project, a saved build, a new one, or the last one used. */
 function firstBuild(): [Build, string] {
-  const b = new Build(), id = lastId(), s = id ? loadLocal(id) : null;
-  if (s && id) { b.replace(s.name, s.size, s.cells); return [b, id]; }
-  b.replace(SAMPLES[0].name, SAMPLES[0].size, SAMPLES[0].cells()); return [b, newId()];
+  const b = new Build(), q = new URLSearchParams(location.search), p = PROJECT.get(q.get('project') || '');
+  if (p) { b.replace(p.name, [...p.size] as Vec, p.cells(), p.id); return [b, newId()]; }
+  const id = q.has('new') ? null : q.get('id') || lastId(), s = id ? loadLocal(id) : null;
+  if (s && id) { b.replace(s.name, s.size, s.cells, s.guide); return [b, id]; }
+  b.replace('My build', [16, 16, 16], new Map()); return [b, newId()];
 }
 
 export default function Editor() {
@@ -35,11 +39,13 @@ export default function Editor() {
   const [recent, setRecent] = useState<string[]>(['oak_planks']);
   const [view, setViewRaw] = useState<View>({ axis: 'y', from: 0 }), [layerRaw, setLayer] = useState(0), [clip, setClip] = useState(false), [ghost, setGhost] = useState(true);
   const [corner, setCorner] = useState<Vec | null>(null), [sel, setSel] = useState<[Vec, Vec] | null>(null), [clipb, setClipb] = useState<Clipboard | null>(null);
-  const [tab, setTab] = useState<Tab>('3d'), [side, setSide] = useState<'layer' | 'list'>('layer');
+  const [tab, setTab] = useState<Tab>('3d'), [side, setSide] = useState<'layer' | 'list' | 'guide'>(build.guide ? 'guide' : 'layer');
   const [dialog, setDialog] = useState<'builds' | 'size' | 'print' | null>(null), [msg, setMsg] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const n = layerCount(build.size, view), layer = Math.min(layerRaw, n - 1);
 
+  // Refreshing the page then opens this build again, not a second copy.
+  useEffect(() => { history.replaceState(null, '', '/build?id=' + firstId); }, [firstId]);
   const setBrush = useCallback((p: Partial<Brush>) => {
     setBrushRaw((b) => ({ ...b, ...p }));
     if (p.id) { const i = p.id; setRecent((r) => (r.includes(i) ? r : [i, ...r].slice(0, 12))); setToolRaw((t) => (t === 'erase' || t === 'pick' || t === 'select' || t === 'paste' ? 'place' : t)); }
@@ -54,8 +60,8 @@ export default function Editor() {
     return () => clearTimeout(t);
   }, [version, id, build]);
 
-  const open = (nid: string, name: string, size: Vec, cells: Map<number, any>) => { saveLocal(id, build); setId(nid); setSel(null); setCorner(null); setLayer(0); setClip(false); build.replace(name, size, cells); setDialog(null); };
-  const pickBlock = (p: Vec) => { const c = build.get(...p); if (c) { setBrush({ id: c.id, f: c.f, h: BLOCK.get(c.id)!.shape === 'door' ? 0 : c.h }); setToolRaw('place'); } };
+  const open = (nid: string, name: string, size: Vec, cells: Map<number, any>, guide = '') => { saveLocal(id, build); setId(nid); setSel(null); setCorner(null); setLayer(0); setClip(false); build.replace(name, size, cells, guide); setSide(guide ? 'guide' : 'layer'); setTab('3d'); history.replaceState(null, '', '/build?id=' + nid); setDialog(null); };
+  const pickBlock = (p: Vec) => { const c = build.get(...p); if (c) { setBrush({ id: c.id, f: c.f, h: isPair(BLOCK.get(c.id)) ? 0 : c.h }); setToolRaw('place'); } };
 
   const act = (hit: Hit, erase: boolean) => {
     if (erase || tool === 'erase') { if (hit.block) put(build, brush, hit.cell, undefined); return; }
@@ -96,16 +102,17 @@ export default function Editor() {
     }
     if (e.altKey) return;
     const t = TOOLS.find((x) => x[2].toLowerCase() === k);
-    if (t) setTool(t[0]); else if (k === 'r') setBrush({ f: (brush.f + 1) & 3 }); else if (k === 'f') setBrush({ h: brush.h ? 0 : 1 });
+    if (t) setTool(t[0]); else if (k === 'r') setBrush({ f: (brush.f + 1) & 3 }); else if (k === 'f') { const n = settings(BLOCK.get(brush.id)!).length || 1; setBrush({ h: (brush.h + 1) % n }); }
     else if (k === '[') setLayer(Math.max(0, layer - 1)); else if (k === ']') setLayer(Math.min(n - 1, layer + 1));
     else if (k === 'escape') { setCorner(null); setSel(null); if (tool === 'paste') setToolRaw('place'); }
     else if ((k === 'delete' || k === 'backspace') && sel) { clear(build, ...sel); setSel(null); }
   };
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
+  const guide = PROJECT.get(build.guide)?.guide;
   const all = useMemo(() => countBlocks(build.cells.values()), [version, build]);
   const here = useMemo(() => countBlocks(layerCells(build, view, layer).map((q) => q.c)), [version, build, view, layer]);
-  const readFile = async (f?: File) => { if (!f) return; try { const s = parseSaved(JSON.parse(await f.text())); open(newId(), s.name, s.size, s.cells); if (s.unknown) say(`${s.unknown} blocks in this file are not known here and were left out.`); } catch { say('That file is not a BlockLayers build.'); } };
+  const readFile = async (f?: File) => { if (!f) return; try { const s = parseSaved(JSON.parse(await f.text())); open(newId(), s.name, s.size, s.cells, s.guide); if (s.unknown) say(`${s.unknown} blocks in this file are not known here and were left out.`); } catch { say('That file is not a BlockLayers build.'); } };
   const closePrint = useCallback(() => setDialog(null), []);
   const tip = tool === 'paste' ? 'Click where the copy should go. Esc stops pasting.' : (tool === 'box' || tool === 'select') && corner ? 'Now click the opposite corner.' : TOOLS.find((t) => t[0] === tool)![3];
 
@@ -113,9 +120,10 @@ export default function Editor() {
     <>
       <div className="app" data-tab={tab}>
         <header className="top">
-          <span className="logo">BlockLayers</span>
+          <a className="logo" href="/" title="All projects" onClick={() => saveLocal(id, build)}>BlockLayers</a>
           <input className="name" aria-label="Build name" maxLength={80} value={build.name} onChange={(e) => build.rename(e.target.value)} />
           <nav className="wrap">
+            <a className="btn dark" href="/" onClick={() => saveLocal(id, build)}>All projects</a>
             <button className="btn dark" onClick={() => setDialog('builds')}>Builds</button>
             <button className="btn dark" onClick={() => setDialog('size')}>Size {build.size.join('×')}</button>
             <button className="btn dark" onClick={() => download(build.save())}>Save file</button>
@@ -135,7 +143,8 @@ export default function Editor() {
           <div className="pane blocks"><Palette brush={brush} set={setBrush} recent={recent} /></div>
           <div className="pane three"><View3D build={build} version={version} view={view} layer={layer} clip={clip} tool={tool} corner={corner} depth={brush.depth} pasteSize={clipb?.size || null} selection={sel} onAct={act} onPick={(h) => h.block && pickBlock(h.cell)} /></div>
           <div className="pane right" data-side={side}>
-            <div className="seg side-tabs"><button aria-pressed={side === 'layer'} onClick={() => setSide('layer')}>Layer</button><button aria-pressed={side === 'list'} onClick={() => setSide('list')}>Materials</button></div>
+            <div className="seg side-tabs"><button aria-pressed={side === 'layer'} onClick={() => setSide('layer')}>Layer</button><button aria-pressed={side === 'list'} onClick={() => setSide('list')}>Materials</button>{guide && <button aria-pressed={side === 'guide'} onClick={() => setSide('guide')}>Guide</button>}</div>
+            {guide && <div className="guide-pane"><GuideText guide={guide} /></div>}
             <div className="layer-pane">
               <div className="layer-ctl">
                 <div className="row"><div className="seg axes" role="group" aria-label="Slice along">{(['y', 'x', 'z'] as Axis[]).map((a) => <button key={a} aria-pressed={view.axis === a} onClick={() => setView({ axis: a, from: 0 })}>{a.toUpperCase()}</button>)}</div>
@@ -149,12 +158,12 @@ export default function Editor() {
             <div className="list-pane"><h3>Layer {layer + 1}</h3>{here.length ? <Materials list={here} /> : <p className="note">This layer is empty.</p>}<h3>Whole build</h3>{all.length ? <Materials list={all} /> : <p className="note">Place a block to start the list.</p>}<p className="note legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
           </div>
         </main>
-        <nav className="tabs" aria-label="Views">{([['3d', '3D'], ['layer', 'Layer'], ['blocks', 'Blocks'], ['list', 'Materials']] as [Tab, string][]).map(([t, l]) => <button key={t} aria-pressed={tab === t} onClick={() => { setTab(t); if (t === 'layer' || t === 'list') setSide(t); }}>{l}</button>)}</nav>
+        <nav className="tabs" aria-label="Views">{([['3d', '3D'], ['layer', 'Layer'], ['blocks', 'Blocks'], ['list', 'Materials'], ...(guide ? [['guide', 'Guide']] : [])] as [Tab, string][]).map(([t, l]) => <button key={t} aria-pressed={tab === t} onClick={() => { setTab(t); if (t === 'layer' || t === 'list' || t === 'guide') setSide(t); }}>{l}</button>)}</nav>
         <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       {(dialog === 'builds' || dialog === 'size') && <BuildsDialog mode={dialog} build={build} current={id} onClose={() => setDialog(null)} onFile={() => { setDialog(null); file.current?.click(); }}
-        onNew={(name, size, s) => open(newId(), name, [...size] as Vec, s === undefined ? new Map() : SAMPLES[s].cells())}
-        onOpen={(i) => { if (i === id) return setDialog(null); saveLocal(id, build); const s = loadLocal(i); if (s) open(i, s.name, s.size, s.cells); else say("That build couldn't be opened."); }}
+        onNew={(name, size) => open(newId(), name, [...size] as Vec, new Map())}
+        onOpen={(i) => { if (i === id) return setDialog(null); saveLocal(id, build); const s = loadLocal(i); if (s) open(i, s.name, s.size, s.cells, s.guide); else say("That build couldn't be opened."); }}
         onResize={(s) => { build.resize(s); setSel(null); setCorner(null); setLayer(0); setDialog(null); }} />}
       {dialog === 'print' && <PrintDialog build={build} start={view} onClose={closePrint} />}
     </>

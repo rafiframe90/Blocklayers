@@ -1,7 +1,7 @@
-import { BLOCK } from './blocks';
+import { BLOCK, isPair } from './blocks';
 
 export type Vec = [number, number, number];
-/** f: 0 north, 1 east, 2 south, 3 west. h: upside down / lying down / top half of a door. */
+/** f: 0 north, 1 east, 2 south, 3 west. h: the setting, see settings() in blocks.ts. For doors and beds, 1 is the upper half or the pillow end. */
 export interface Cell { id: string; f: number; h: number }
 export type Axis = 'x' | 'y' | 'z';
 export const MAX = 64;
@@ -10,11 +10,19 @@ export const key = (x: number, y: number, z: number) => x + z * S + y * S * S;
 export const unkey = (k: number): Vec => [k % S, Math.floor(k / (S * S)), Math.floor(k / S) % S];
 export const same = (a?: Cell, b?: Cell) => a === b || (!!a && !!b && a.id === b.id && a.f === b.f && a.h === b.h);
 
-export interface Saved { app: 'blocklayers'; v: 1; name: string; size: Vec; palette: [string, number, number][]; data: number[] }
+export interface Saved { app: 'blocklayers'; v: 1; name: string; size: Vec; palette: [string, number, number][]; data: number[]; guide?: string }
+/** Where the other half of a door or bed is. */
+export function other(c: Cell, p: Vec): Vec {
+  const s = c.h ? -1 : 1;
+  if (BLOCK.get(c.id)!.shape === 'door') return [p[0], p[1] + s, p[2]];
+  return [p[0] + [0, s, 0, -s][c.f], p[1], p[2] + [-s, 0, s, 0][c.f]];
+}
 type Change = [number, Cell | undefined, Cell | undefined];
 
 export class Build {
   name = 'My build';
+  /** Which ready-made project this came from, so its guide can be shown. */
+  guide = '';
   size: Vec = [16, 16, 16];
   cells = new Map<number, Cell>();
   version = 0;
@@ -49,27 +57,25 @@ export class Build {
     if (c) this.cells.set(k, c); else this.cells.delete(k);
     this.dirty.add(k);
   }
-  private isDoor = (c?: Cell) => !!c && BLOCK.get(c.id)?.shape === 'door';
   private raw(x: number, y: number, z: number, c: Cell | undefined) { if (this.inside(x, y, z)) this.put(key(x, y, z), c); }
 
-  /** Places or removes one block. A door is two cells and always moves as a pair. */
+  /** Places or removes one block. Doors and beds are two cells and always move as a pair. */
   set(x: number, y: number, z: number, c: Cell | undefined) {
     if (!this.inside(x, y, z)) return;
-    const old = this.get(x, y, z);
-    if (this.isDoor(old) && !(this.isDoor(c) && c!.h === old!.h)) {
-      const oy = y + (old!.h ? -1 : 1), other = this.get(x, oy, z);
-      if (this.isDoor(other) && other!.h !== old!.h) this.raw(x, oy, z, undefined);
+    if (c && isPair(BLOCK.get(c.id)) && !c.h) {
+      const o = other(c, [x, y, z]);
+      if (!this.inside(...o)) return;
+      this.drop([x, y, z]); this.drop(o);
+      this.raw(...o, { ...c, h: 1 }); this.raw(x, y, z, c); return;
     }
-    if (this.isDoor(c) && !c!.h) {
-      if (!this.inside(x, y + 1, z)) return;
-      const above = this.get(x, y + 1, z);
-      if (this.isDoor(above) && !above!.h) this.raw(x, y + 2, z, undefined);
-      this.raw(x, y + 1, z, { ...c!, h: 1 });
-    }
-    this.raw(x, y, z, c);
+    this.drop([x, y, z]); this.raw(x, y, z, c);
   }
-  /** Exact copy of a cell, used by paste where both door halves are already in the clipboard. */
-  setExact(x: number, y: number, z: number, c: Cell | undefined) { this.raw(x, y, z, c); }
+  /** Clears a cell, and its other half if it has one. */
+  private drop(p: Vec) {
+    const c = this.get(...p); if (!c) return;
+    if (isPair(BLOCK.get(c.id))) { const o = other(c, p), d = this.get(...o); if (d && d.id === c.id && d.h !== c.h && d.f === c.f) this.raw(...o, undefined); }
+    this.raw(...p, undefined);
+  }
 
   private apply(from: Change[][], to: Change[][], i: 1 | 2) {
     const s = from.pop(); if (!s) return;
@@ -81,14 +87,14 @@ export class Build {
   get canUndo() { return this.past.length > 0; }
   get canRedo() { return this.future.length > 0; }
 
-  replace(name: string, size: Vec, cells: Map<number, Cell>) {
-    this.name = name; this.size = size; this.cells = cells; this.past = []; this.future = []; this.open = null; this.epoch++; this.dirty.clear(); this.emit();
+  replace(name: string, size: Vec, cells: Map<number, Cell>, guide = '') {
+    this.name = name; this.guide = guide; this.size = size; this.cells = cells; this.past = []; this.future = []; this.open = null; this.epoch++; this.dirty.clear(); this.emit();
   }
   rename(n: string) { this.name = n; this.emit(); }
   outside(size: Vec) { let n = 0; for (const k of this.cells.keys()) if (unkey(k).some((v, i) => v >= size[i])) n++; return n; }
   resize(size: Vec) {
     const keep = new Map([...this.cells].filter(([k]) => unkey(k).every((v, i) => v < size[i])));
-    this.replace(this.name, size, keep);
+    this.replace(this.name, size, keep, this.guide);
   }
 
   save(): Saved {
@@ -100,12 +106,12 @@ export class Build {
       const n = data.length;
       if (n && data[n - 1] === i && data[n - 3] + data[n - 2] === k) data[n - 2]++; else data.push(k, 1, i);
     }
-    return { app: 'blocklayers', v: 1, name: this.name, size: this.size, palette: pal, data };
+    return { app: 'blocklayers', v: 1, name: this.name, size: this.size, palette: pal, data, guide: this.guide || undefined };
   }
 }
 
 /** Reads a saved build. Throws with a readable message if the file is not one. */
-export function parseSaved(raw: unknown): { name: string; size: Vec; cells: Map<number, Cell>; unknown: number } {
+export function parseSaved(raw: unknown): { name: string; size: Vec; cells: Map<number, Cell>; unknown: number; guide: string } {
   const s = raw as Saved;
   const bad = new Error('That file is not a BlockLayers build.');
   if (!s || s.app !== 'blocklayers' || !Array.isArray(s.size) || s.size.length !== 3 || !Array.isArray(s.palette) || !Array.isArray(s.data)) throw bad;
@@ -117,16 +123,16 @@ export function parseSaved(raw: unknown): { name: string; size: Vec; cells: Map<
     for (let j = 0; j < n; j++) {
       if (!unkey(k + j).every((v, a) => v < s.size[a])) continue;
       if (!BLOCK.has(e[0])) { unknown++; continue; }
-      cells.set(k + j, { id: e[0], f: (Number(e[1]) || 0) & 3, h: e[2] ? 1 : 0 });
+      cells.set(k + j, { id: e[0], f: (Number(e[1]) || 0) & 3, h: (Number(e[2]) || 0) & 3 });
     }
   }
-  return { name: String(s.name || 'My build').slice(0, 80), size: [...s.size] as Vec, cells, unknown };
+  return { name: String(s.name || 'My build').slice(0, 80), size: [...s.size] as Vec, cells, unknown, guide: String(s.guide || '') };
 }
 
 export interface Count { id: string; n: number }
 export function countBlocks(cells: Iterable<Cell>): Count[] {
   const m = new Map<string, number>();
-  for (const c of cells) if (!(c.h && BLOCK.get(c.id)!.shape === 'door')) m.set(c.id, (m.get(c.id) || 0) + 1);
+  for (const c of cells) if (!(c.h && isPair(BLOCK.get(c.id)))) m.set(c.id, (m.get(c.id) || 0) + 1);
   return [...m].map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n || a.id.localeCompare(b.id));
 }
 export function stacks(n: number) {

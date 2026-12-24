@@ -8,10 +8,15 @@ import { getAtlas, texPos } from './textures';
 export function drawBlock(ctx: CanvasRenderingContext2D, c: Cell, mask: number, face: number, x: number, y: number, s: number) {
   const atlas = getAtlas();
   ctx.imageSmoothingEnabled = false;
+  if (BLOCK.get(c.id)!.shape === 'crop') {
+    const [tx, ty] = texPos(face === 2 || face === 3 ? BLOCK.get(c.id)!.top : BLOCK.get(c.id)!.side);
+    ctx.drawImage(atlas, tx, ty, 16, 16, Math.round(x), Math.round(y), Math.round(x + s) - Math.round(x), Math.round(y + s) - Math.round(y)); return;
+  }
   const parts = [...partsOf(c, mask)].sort((a, b) => faceDepth(b.box, face) - faceDepth(a.box, face));
   for (const p of parts) {
     const [u0, v0, u1, v1] = faceRect(p.box, face), [tx, ty] = texPos(p.tex[face]);
     const X = Math.round(x + u0 * s), Y = Math.round(y + (1 - v1) * s), X1 = Math.round(x + u1 * s), Y1 = Math.round(y + (1 - v0) * s);
+    if (X1 <= X || Y1 <= Y) continue;
     ctx.drawImage(atlas, tx + u0 * 16, ty + (1 - v1) * 16, (u1 - u0) * 16, (v1 - v0) * 16, X, Y, X1 - X, Y1 - Y);
     const d = faceDepth(p.box, face);
     if (d > 0.01) {
@@ -20,7 +25,7 @@ export function drawBlock(ctx: CanvasRenderingContext2D, c: Cell, mask: number, 
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = `rgba(0,0,0,${0.5 * Math.min(d, 0.7)})`;
       if (!BLOCK.get(c.id)!.clear) ctx.fillRect(X, Y, X1 - X, Y1 - Y);
-      if (d >= 0.4 && u1 - u0 > 0.9) { const e = Math.max(1, Math.round(s / 12)); ctx.fillRect(X, Y, X1 - X, e); ctx.fillRect(X, Y + e, e, Y1 - Y - e); }
+      if (d >= 0.4 && u1 - u0 > 0.9 && !BLOCK.get(c.id)!.clear) { const e = Math.max(1, Math.round(s / 12)); ctx.fillRect(X, Y, X1 - X, e); ctx.fillRect(X, Y + e, e, Y1 - Y - e); }
       ctx.restore();
     } else if (parts.length === 2 && BLOCK.get(c.id)!.shape === 'stairs' && (u1 - u0) * (v1 - v0) < 0.9) {
       // A light edge around the high half shows which way the stairs go, even on dark wood.
@@ -36,15 +41,16 @@ export function blockIcon(id: string): string {
   const P = 96, c = document.createElement('canvas'); c.width = c.height = P;
   const ctx = c.getContext('2d')!; ctx.imageSmoothingEnabled = false;
   const b = BLOCK.get(id)!, atlas = getAtlas();
-  const flat = b.shape === 'ladder';
-  if (flat || b.shape === 'door') {
+  const flat = b.shape === 'ladder' || b.shape === 'crop' || b.shape === 'sign' || b.shape === 'button', above = b.shape === 'dust' || b.id === 'rail';
+  if (above) drawBlock(ctx, { id, f: 0, h: 0 }, 15, 2, 8, 8, 80);
+  else if (flat || b.shape === 'door') {
     if (flat) drawBlock(ctx, { id, f: 0, h: 0 }, 0, 4, 8, 8, 80);
     else { drawBlock(ctx, { id, f: 0, h: 1 }, 0, 4, 26, 2, 46); drawBlock(ctx, { id, f: 0, h: 0 }, 0, 4, 26, 48, 46); }
   } else {
-    const k = b.shape === 'torch' || b.shape === 'lantern' ? 74 : 48;
+    const k = ['torch', 'lantern', 'lever', 'button'].includes(b.shape) ? 74 : 48;
     const cy = k > 50 ? 66 : P / 2;
     const pt = (p: number[]) => [P / 2 + (p[0] - p[2]) * 0.866 * k, cy + ((p[0] + p[2]) * 0.5 - p[1]) * k];
-    for (const part of partsOf({ id, f: b.shape === 'front' ? 2 : 0, h: 0 }, b.shape === 'fence' ? 10 : b.shape === 'pane' ? 10 : 0)) for (const f of [4, 0, 2]) {
+    for (const part of partsOf({ id, f: b.shape === 'front' || b.shape === 'observer' ? 2 : b.shape === 'bed' ? 0 : 0, h: b.shape === 'piston' || b.shape === 'lever' || b.shape === 'button' ? 1 : 0 }, b.shape === 'fence' ? 10 : b.shape === 'pane' ? 10 : 0)) for (const f of [4, 0, 2]) {
       const [u0, v0, u1, v1] = faceRect(part.box, f), [tx, ty] = texPos(part.tex[f]);
       const o = pt(facePoint(part.box, f, u0, v1)), r = pt(facePoint(part.box, f, u1, v1)), d = pt(facePoint(part.box, f, u0, v0));
       const w = (u1 - u0) * 16, h = (v1 - v0) * 16;
@@ -83,7 +89,7 @@ export function drawGrid(ctx: CanvasRenderingContext2D, b: Build, o: GridOpts) {
         const k = BLOCK.get(cell.id)!;
         ctx.fillStyle = codes ? '#e6e6e6' : '#bbb';
         if (codes) ctx.fillRect(x, y, s, s); else { ctx.fillRect(x + s * 0.35, y + s * 0.35, s * 0.3, s * 0.3); continue; }
-        if (['stairs', 'door', 'ladder', 'front', 'trapdoor'].includes(k.shape) && (k.shape !== 'trapdoor' || cell.h)) {
+        if (['stairs', 'door', 'ladder', 'front', 'trapdoor', 'piston', 'observer', 'plate', 'lever', 'button', 'hopper', 'bed', 'sign'].includes(k.shape) && (k.shape !== 'trapdoor' || cell.h) && (k.shape !== 'hopper' || cell.h) && !(['piston', 'observer', 'lever', 'button'].includes(k.shape) && cell.h)) {
           // A thick edge marks the side it points to, when that side is visible in this view.
           const d = DIRS[FACING[cell.f]], t = Math.max(2, s * 0.14), ctr = toWorld(b.size, view, layer, 0, 0);
           const right = toWorld(b.size, view, layer, 1, 0).map((v, i) => v - ctr[i]);

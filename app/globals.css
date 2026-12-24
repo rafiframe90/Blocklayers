@@ -65,11 +65,21 @@ button, input, select { font: inherit; color: inherit; }
 .per2 .piece + .piece { margin-top: 8mm; } .per2 .piece { break-inside: avoid; } .per2 .body { display: grid; grid-template-columns: 98mm minmax(0, 1fr); gap: 5mm; } .per2 .side { grid-template-columns: 1fr; margin: 0; align-content: start; gap: 3mm; } .per2 .grids img { max-height: 88mm; } .per2 .shot { max-height: 38mm; } .per2 .piece header h2 { font-size: 15pt; } .per2 .steps { font-size: 9pt; margin-top: 2mm; }
 .mono .mats img { filter: grayscale(1); }
 
+a.btn { text-decoration: none; display: inline-flex; align-items: center; } a.logo { text-decoration: none; }
+.guide { display: grid; gap: 14px; max-width: 65ch; } .guide h3 { margin: 0 0 4px; font-size: 15px; } .guide ol, .guide ul { padding-left: 20px; } .guide li { margin: 4px 0; }
+.guide-pane { display: none; overflow-y: auto; flex: 1; } .right[data-side='guide'] .guide-pane { display: block; } .right[data-side='guide'] .layer-pane { display: none; }
+.sheet .guide { margin-top: 4mm; max-width: none; gap: 5mm; } .sheet .guide h3 { font-size: 12pt; }
+.home { min-height: 100dvh; } .home main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; display: grid; gap: 34px; } .home footer { padding: 18px 20px 28px; max-width: 1180px; margin: 0 auto; }
+.intro h1 { font: 600 clamp(30px, 5vw, 46px)/1.08 'Pixelify Sans', var(--font); color: var(--grass-d); text-wrap: balance; } .intro p { font-size: 17px; max-width: 60ch; margin-top: 10px; } .home h2 { font-size: 22px; margin-bottom: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 18px; } .cards article { background: var(--card); border: 1px solid #8e9985; border-bottom-width: 4px; border-radius: 4px; overflow: hidden; display: flex; flex-direction: column; } .cards article:hover { background: #fff; }
+.cards a { color: inherit; text-decoration: none; display: grid; gap: 4px; padding: 0 14px 12px; flex: 1; align-content: start; } .cards strong { font-size: 18px; overflow-wrap: anywhere; } .cards small { color: var(--soft); font-size: 13px; } .cards a:focus-visible { outline-offset: -3px; }
+.pic { display: block; aspect-ratio: 3 / 2; margin: 0 -14px 8px; background: #bcd6e6; padding: 10px; } .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cards.small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); } .cards.small strong { font-size: 15px; } .cards.small .btn { margin: 0 14px 12px; align-self: start; }
 @media (max-width: 1080px) { .work { grid-template-columns: 210px minmax(0, 1fr) 340px; } }
 @media (max-width: 860px) {
   .top { gap: 8px; padding: 8px 10px; } .top nav { margin: 0; } .name { flex-basis: 140px; } .tools { padding: 6px 10px; gap: 6px 12px; } .tip { flex-basis: 100%; font-size: 13px; } .tools .btn, .top .btn { padding-inline: 7px; font-size: 13px; } .top nav { gap: 4px; }
   .work { display: block; } .pane { display: none; height: 100%; border: 0; } .side-tabs { display: none; }
-  .app[data-tab='3d'] .three, .app[data-tab='blocks'] .blocks { display: block; } .app[data-tab='layer'] .right, .app[data-tab='list'] .right { display: flex; }
+  .app[data-tab='3d'] .three, .app[data-tab='blocks'] .blocks { display: block; } .app[data-tab='layer'] .right, .app[data-tab='list'] .right, .app[data-tab='guide'] .right { display: flex; }
   .tabs { display: flex; background: var(--moss); } .tabs button { flex: 1; min-height: 50px; border: 0; background: none; color: #d5dfcd; cursor: pointer; } .tabs button[aria-pressed='true'] { background: var(--moss2); color: #fff; font-weight: 600; box-shadow: inset 0 3px #a9e07c; }
   .print { display: block; overflow-y: auto; } .sheets { padding: 12px; overflow: visible; } .print-ui .go { position: static; } .sheet { padding: 5mm; min-height: 0; } .cover .mats { columns: 1; } .side { grid-template-columns: 1fr; } .per2 .body { grid-template-columns: 1fr; }
 }

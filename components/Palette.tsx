@@ -1,18 +1,17 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { BLOCK, BLOCKS, CATEGORIES, canFlip, canTurn, type Category } from '@/lib/blocks';
+import { BLOCK, BLOCKS, CATEGORIES, canTurn, settings, type Category } from '@/lib/blocks';
 import { blockIcon } from '@/lib/draw';
 import { FACING_NAME } from '@/lib/shapes';
 import type { Brush } from './actions';
 
-const flipWord: Record<string, [string, string]> = { stairs: ['Upright', 'Upside down'], slab: ['Bottom half', 'Top half'], trapdoor: ['Closed', 'Open'], log: ['Standing', 'Lying down'], lantern: ['On floor', 'Hanging'] };
 export default function Palette({ brush, set, recent }: { brush: Brush; set: (b: Partial<Brush>) => void; recent: string[] }) {
-  const [q, setQ] = useState(''), [cat, setCat] = useState<Category>('Wood');
+  const [q, setQ] = useState(''), [cat, setCat] = useState<Category>(BLOCK.get(brush.id)!.cat);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return t.length ? BLOCKS.filter((b) => t.every((w) => (b.name + ' ' + b.cat).toLowerCase().includes(w))) : BLOCKS.filter((b) => b.cat === cat);
   }, [q, cat]);
-  const b = BLOCK.get(brush.id)!;
+  const b = BLOCK.get(brush.id)!, opts = settings(b), h = brush.h < opts.length ? brush.h : 0;
   const Tile = ({ id }: { id: string }) => (
     <button className={'tile' + (id === brush.id ? ' on' : '')} aria-pressed={id === brush.id} title={BLOCK.get(id)!.name} aria-label={BLOCK.get(id)!.name} onClick={() => set({ id })}><img src={blockIcon(id)} alt="" draggable={false} /></button>
   );
@@ -22,8 +21,8 @@ export default function Palette({ brush, set, recent }: { brush: Brush; set: (b:
         <img src={blockIcon(b.id)} alt="" />
         <div><strong>{b.name}</strong>
           <div className="state">
-            {canTurn(b) && <button className="btn small" onClick={() => set({ f: (brush.f + 1) & 3 })} title="Turn (R)">{b.shape === 'stairs' ? 'High side' : b.shape === 'front' ? 'Faces' : b.shape === 'log' ? 'Runs' : 'Edge'}: {b.shape === 'log' ? (brush.f % 2 ? 'E–W' : 'N–S') : FACING_NAME[brush.f]}</button>}
-            {canFlip(b) && <button className="btn small" onClick={() => set({ h: brush.h ? 0 : 1 })} title="Flip (F)">{flipWord[b.shape][brush.h]}</button>}
+            {canTurn(b) && <button className="btn small" onClick={() => set({ f: (brush.f + 1) & 3 })} title="Turn (R)">{b.shape === 'stairs' ? 'High side' : ['front', 'piston', 'observer'].includes(b.shape) ? 'Faces' : b.shape === 'log' ? 'Runs' : b.shape === 'plate' ? 'Arrow' : b.shape === 'bed' ? 'Pillow' : b.shape === 'hopper' ? 'Spout' : 'Side'}: {b.shape === 'log' ? (brush.f % 2 ? 'E–W' : 'N–S') : FACING_NAME[brush.f]}</button>}
+            {opts.length > 0 && <button className="btn small" onClick={() => set({ h: (h + 1) % opts.length })} title="Change (F)">{opts[h]}</button>}
           </div>
         </div>
       </div>

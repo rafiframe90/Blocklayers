@@ -228,6 +228,63 @@ for (const [id, , w, c, t] of DYES) {
   T[id + '_glass'] = glass(w, 120);
   T[id + '_pane_top'] = noise(w, 0.08);
 }
+// Redstone, liquids, beds and farm blocks.
+const dustDot = hex('#d41408');
+const T2: Record<string, Px> = {
+  piston_face: (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? o(hex('#7a5c36')) : planks('#b5935a')(x, y)),
+  sticky_face: (x, y) => (Math.hypot(x - 7.5, y - 7.5) < 5.6 ? o(mul(hex('#74bf5a'), 0.85 + rnd(5, x, y) * 0.25)) : T2.piston_face(x, y)),
+  piston_back: slabStone('#8a8a8a'),
+  piston_side: (x, y) => (y < 4 ? planks('#b5935a')(x, y) : cobble('#8a8a8a')(x, y)),
+  sticky_side: (x, y) => (y < 4 ? o(mul(hex(y < 2 ? '#74bf5a' : '#b5935a'), 0.92 + rnd(5, x, y) * 0.14)) : cobble('#8a8a8a')(x, y)),
+  observer_front: (x, y) => (y > 4 && y < 11 && (x < 6 || x > 9) && x > 1 && x < 14 ? o(hex('#2b2b2b')) : slabStone('#6f6f6f')(x, y)),
+  observer_back: (x, y) => (Math.abs(x - 7.5) < 2 && Math.abs(y - 7.5) < 2 ? o(dustDot) : slabStone('#6f6f6f')(x, y)),
+  observer_side: (x, y) => (Math.abs(x - 7.5) < 1 + Math.abs(y - 3) / 3 && y > 2 && y < 9 ? o(hex('#c9c9c9')) : slabStone('#6f6f6f')(x, y)),
+  redstone_torch: (x, y) => o(hex(y < 9 ? (y < 7 ? '#ff3b25' : '#c01408') : x % 2 ? '#7a5a33' : '#94703f')),
+  comparator: (x, y) => {
+    const t = (a: number, b: number) => Math.hypot(x - a, y - b) < 1.7;
+    return t(4, 11) || t(11, 11) || t(7.5, 3) ? o(dustDot) : x + 0.5 > 4 && x < 12 && y > 4 && y < 9 && Math.abs(x - 7.5) < (y - 3) ? o(hex('#8d8d8d')) : slabStone('#c3c3c3')(x, y);
+  },
+  lever: (x, y) => o(mul(hex(y < 6 ? '#8f6b3d' : '#777777'), 0.9 + rnd(4, x, y) * 0.2)),
+  hopper: slabStone('#4b4d52'), hopper_top: (x, y) => (Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) > 5 ? o(hex('#5a5c62')) : o(hex(Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) > 3 ? '#3a3c40' : '#1b1c1e'))),
+  water: (x, y) => o(mix(hex('#2f62d8'), hex('#5b8cf0'), rnd(6, x >> 2, y) * 0.8), 190),
+  lava: (x, y) => o(mix(hex('#d4480a'), hex('#ffc23a'), rnd(6, x >> 1, y >> 1) ** 1.6)),
+  honey: glass('#f0a21c', 215), farmland: (x, y) => o(mul(hex('#5a3a20'), x % 4 === 0 ? 0.68 : 0.92 + rnd(4, x, y) * 0.2)),
+  carrots: (x, y) => { const c = x % 5; if (y < 5 + Math.floor(rnd(3, x, 1) * 5) || c === 4) return [0, 0, 0, 0]; return y > 12 && c === 1 ? o(hex('#f08a24')) : rnd(9, x, y) > 0.32 ? o(mul(hex('#3f9a2b'), 0.75 + rnd(2, x, y) * 0.5)) : [0, 0, 0, 0]; },
+  carrots_top: (x, y) => ((x % 5 === 2 && y % 5 === 2) ? o(hex('#f08a24')) : rnd(9, x, y) > 0.45 ? o(mul(hex('#3f9a2b'), 0.75 + rnd(2, x, y) * 0.5)) : [0, 0, 0, 0]),
+  composter: (x, y) => (x % 4 === 3 || y === 0 || y === 15 ? o(hex('#5f3f20')) : o(mul(hex('#8f6235'), 0.92 + rnd(3, x, y) * 0.14))),
+  composter_top: (x, y) => (Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) > 5.6 ? o(hex('#8f6235')) : noise('#4b3a1e', 0.4)(x, y)),
+  fletching_top: (x, y) => (Math.abs(x - y) < 1 && x > 2 && x < 13 ? o(hex('#6b4a28')) : x > 9 && y > 9 && x < 14 && y < 14 ? o(hex('#efefef')) : planks('#cbb97f')(x, y)),
+  fletching_side: (x, y) => (y < 3 ? o(hex('#cbb97f')) : (x + y) % 6 === 0 && y < 13 ? o(hex('#6b4a28')) : planks('#b9a56b')(x, y)),
+  target: (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return o(hex(d < 2 || (d > 4 && d < 6) ? '#d5402f' : '#efe6d8')); },
+  redstone_lamp: (x, y) => o(mix(hex('#6a3b1c'), hex('#e8b46a'), Math.max(0, 1 - Math.hypot(x - 7.5, y - 7.5) / 8) * 0.8 + rnd(4, x >> 1, y >> 1) * 0.2)),
+  sign: (x, y) => (y % 4 === 1 && x > 2 && x < 13 ? o(hex('#6f5630')) : planks('#b5935a')(x, y)),
+  rail: (x, y) => (x === 3 || x === 12 ? o(hex('#a9adb0')) : y % 4 === 1 && x > 1 && x < 14 ? o(hex('#7a5a33')) : [0, 0, 0, 0]),
+  dispenser_front: (x, y) => (Math.hypot(x - 7.5, y - 7.5) < 3.4 ? o(hex('#1f1f1f')) : slabStone('#828282')(x, y)),
+};
+for (let d = 1; d <= 4; d++) T2['repeater_' + d] = (x, y) => {
+  // An arrow, a fixed torch at the front and a sliding torch that shows the delay.
+  if (Math.abs(x - 7.5) < 1.6 && (Math.abs(y - 2.5) < 1.6 || Math.abs(y - (4.5 + d * 2)) < 1.1)) return o(hex('#ff2d1a'));
+  if (x < 2 + 0 || x > 13) return o(hex('#a9a9a9'));
+  return y >= 13 && x >= 3 && x < 3 + d * 3 - 1 && (x - 3) % 3 < 2 ? o(hex('#222222')) : x === 7 || x === 8 ? o(hex('#8c1a10')) : slabStone('#c3c3c3')(x, y);
+};
+for (let m = 0; m < 16; m++) T2['dust_' + m] = (x, y) => {
+  const cx = x > 5 && x < 10, cy = y > 5 && y < 10, k = o(mul(dustDot, 0.72 + rnd(8, x, y) * 0.4)), a = m || 15;
+  if (cx && cy) return k;
+  const mx = x > 6 && x < 9, my = y > 6 && y < 9;
+  if ((mx && ((a & 1 && y < 8) || (a & 4 && y > 7))) || (my && ((a & 2 && x > 7) || (a & 8 && x < 8)))) return m || (y > 3 && y < 12 && x > 3 && x < 12) ? k : [0, 0, 0, 0];
+  return [0, 0, 0, 0];
+};
+export const BEDS: [string, string, string][] = [['red', 'Red', '#a52a25'], ['white', 'White', '#eceff0'], ['blue', 'Blue', '#373b9f'], ['yellow', 'Yellow', '#f9c827']];
+for (const [id, , c] of BEDS) {
+  T2[id + '_bed_foot'] = wool(c);
+  T2[id + '_bed_head'] = (x, y) => (y > 0 && y < 7 && x > 0 && x < 15 ? o(mul(hex('#f4f4f0'), y === 6 || x === 1 || x === 14 ? 0.86 : 1)) : wool(c)(x, y));
+  T2[id + '_bed_side'] = (x, y) => (y > 12 ? planks('#b5935a')(x, y) : wool(c)(x, y));
+}
+Object.assign(T, T2);
+// Four turns of every picture that has a direction: the plain name points up, then _e right, _s down, _w left.
+for (const k of Object.keys(T2)) if (/^(piston_side|sticky_side|observer_side|comparator|repeater_\d|rail|.*_bed_(head|foot))$/.test(k)) {
+  const f = T2[k]; T[k + '_e'] = (x, y) => f(y, 15 - x); T[k + '_s'] = (x, y) => f(15 - x, 15 - y); T[k + '_w'] = (x, y) => f(15 - y, x);
+}
 // Turned versions, for logs lying on their side.
 for (const k of Object.keys(T)) if (/_log$|^basalt$|^hay_side$/.test(k)) { const f = T[k]; T[k + '_r'] = (x, y) => f(y, x); }
 

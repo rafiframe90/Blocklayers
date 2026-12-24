@@ -48,9 +48,10 @@ function meshCells(b: Build, cells: Iterable<[number, Cell]>, clip: Clip | null)
     const def = BLOCK.get(c.id)!, out = def.blend ? blend : solid;
     for (const part of partsOf(c, linkMask(c, (dx, dy, dz) => at(x + dx, y + dy, z + dz)))) for (let f = 0; f < 6; f++) {
       const d = DIRS[f];
+      if (def.shape === 'liquid' && f === 2 && at(x, y + 1, z)?.id === c.id) continue;
       if (faceDepth(part.box, f) < 0.001) {
         const n = at(x + d[0], y + d[1], z + d[2]);
-        if (n && (isFull(BLOCK.get(n.id)!) || (n.id === c.id && def.shape === 'cube' && def.cat === 'Glass'))) continue;
+        if (n && (isFull(BLOCK.get(n.id)!) || (n.id === c.id && ((def.shape === 'cube' && def.cat === 'Glass') || def.shape === 'liquid')))) continue;
       }
       const [u0, v0, u1, v1] = faceRect(part.box, f), [tx, ty] = texPos(part.tex[f]), base = out.pos.length / 3;
       const ao: number[] = [];
@@ -59,7 +60,7 @@ function meshCells(b: Build, cells: Iterable<[number, Cell]>, clip: Clip | null)
         out.pos.push(x + p[0], y + p[1], z + p[2]);
         out.uv.push((tx + u * 16) / ATLAS_W, 1 - (ty + (1 - v) * 16) / ATLAS_H);
         let l = LIGHT[f];
-        if (def.shape === 'cube' || def.shape === 'log' || def.shape === 'front') {
+        if (def.shape === 'cube' || def.shape === 'log' || def.shape === 'front' || def.shape === 'piston' || def.shape === 'observer') {
           // Darken corners where blocks meet.
           const s = p.map((q, i) => (d[i] ? 0 : q > 0.5 ? 1 : -1)), t = [0, 1, 2].filter((i) => !d[i]);
           const o1 = [0, 0, 0], o2 = [0, 0, 0]; o1[t[0]] = s[t[0]]; o2[t[1]] = s[t[1]];
@@ -212,8 +213,12 @@ export class Stage {
 
 /** Takes still pictures of the build for printing. */
 export class Camera3D {
-  private r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  constructor(private w: number, private h: number) { this.r.setSize(w, h, false); this.r.setClearColor(0xffffff); }
+  private r: THREE.WebGLRenderer;
+  /** Pass null as the background for a see-through picture. */
+  constructor(private w: number, private h: number, back: number | null = 0xffffff) {
+    this.r = new THREE.WebGLRenderer({ antialias: true, alpha: back === null, preserveDrawingBuffer: true });
+    this.r.setSize(w, h, false); this.r.setClearColor(back ?? 0, back === null ? 0 : 1);
+  }
   shot(b: Build, clip: Clip | null, from: 'corner' | View = 'corner', gray = false): string {
     const s = new THREE.Scene(), g = meshCells(b, b.cells, clip);
     let lo: Vec = [...b.size] as Vec, hi: Vec = [0, 0, 0];

@@ -1,6 +1,7 @@
-import { DYES, WOODS } from './textures';
+import { BEDS, DYES, WOODS } from './textures';
 
-export type Shape = 'cube' | 'log' | 'front' | 'slab' | 'stairs' | 'fence' | 'pane' | 'carpet' | 'torch' | 'lantern' | 'door' | 'trapdoor' | 'ladder';
+export type Shape = 'cube' | 'log' | 'front' | 'slab' | 'stairs' | 'fence' | 'pane' | 'carpet' | 'torch' | 'lantern' | 'door' | 'trapdoor' | 'ladder'
+  | 'piston' | 'observer' | 'dust' | 'plate' | 'lever' | 'button' | 'hopper' | 'liquid' | 'crop' | 'bed' | 'sign' | 'gate' | 'pressure';
 export interface Block {
   id: string; name: string; cat: Category; shape: Shape;
   side: string; top: string; bottom: string; front?: string;
@@ -9,7 +10,7 @@ export interface Block {
   /** Needs blending (coloured glass). */
   blend?: boolean;
 }
-export const CATEGORIES = ['Wood', 'Stone', 'Nature', 'Wool', 'Concrete', 'Terracotta', 'Glass', 'Ores & metals', 'Doors & decor'] as const;
+export const CATEGORIES = ['Redstone', 'Wood', 'Stone', 'Nature', 'Wool', 'Concrete', 'Terracotta', 'Glass', 'Ores & metals', 'Doors & decor', 'Village & farm'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const BLOCKS: Block[] = [];
@@ -87,8 +88,56 @@ add('Doors & decor', 'furnace', 'Furnace', 'front', 'furnace_side', 'furnace_sid
 add('Doors & decor', 'chest', 'Chest', 'front', 'chest_side', 'chest_side', 'chest_side', { front: 'chest_front' });
 add('Doors & decor', 'tnt', 'TNT', 'cube', 'tnt', 'tnt_top');
 
+const R = (id: string, name: string, shape: Shape, side: string, top = side, extra: Partial<Block> = {}) => add('Redstone', id, name, shape, side, top, top, extra);
+R('redstone_dust', 'Redstone dust', 'dust', 'dust_0', 'dust_0', { clear: true });
+R('repeater', 'Redstone repeater', 'plate', 'smooth_stone', 'repeater_1', { clear: true });
+R('comparator', 'Redstone comparator', 'plate', 'smooth_stone', 'comparator', { clear: true });
+R('redstone_torch', 'Redstone torch', 'torch', 'redstone_torch', 'redstone_torch', { clear: true });
+R('lever', 'Lever', 'lever', 'lever', 'lever', { clear: true });
+R('stone_button', 'Stone button', 'button', 'stone', 'stone', { clear: true });
+R('stone_pressure_plate', 'Stone pressure plate', 'pressure', 'stone', 'stone', { clear: true });
+R('piston', 'Piston', 'piston', 'piston_side', 'piston_face', { front: 'piston_face' });
+R('sticky_piston', 'Sticky piston', 'piston', 'sticky_side', 'sticky_face', { front: 'sticky_face' });
+R('observer', 'Observer', 'observer', 'observer_side', 'observer_side', { front: 'observer_front' });
+R('slime_block', 'Slime block', 'cube', 'slime', 'slime');
+R('honey_block', 'Honey block', 'cube', 'honey', 'honey');
+R('hopper', 'Hopper', 'hopper', 'hopper', 'hopper_top', { clear: true });
+R('dispenser', 'Dispenser', 'front', 'furnace_side', 'furnace_side', { front: 'dispenser_front' });
+R('dropper', 'Dropper', 'front', 'furnace_side', 'furnace_side', { front: 'dispenser_front' });
+R('target', 'Target', 'cube', 'target');
+R('redstone_lamp', 'Redstone lamp', 'cube', 'redstone_lamp');
+R('rail', 'Rail', 'plate', 'rail', 'rail', { clear: true });
+const V = (id: string, name: string, shape: Shape, side: string, top = side, extra: Partial<Block> = {}) => add('Village & farm', id, name, shape, side, top, top, extra);
+for (const [id, n] of BEDS) V(id + '_bed', `${n} bed`, 'bed', id + '_bed_side', id + '_bed_foot', { clear: true, front: id + '_bed_head' });
+V('water', 'Water source', 'liquid', 'water', 'water', { clear: true, blend: true });
+V('lava', 'Lava source', 'liquid', 'lava', 'lava', { clear: true });
+V('farmland', 'Farmland', 'cube', 'dirt', 'farmland');
+V('carrots', 'Carrots', 'crop', 'carrots', 'carrots_top', { clear: true });
+V('composter', 'Composter', 'cube', 'composter', 'composter_top');
+V('fletching_table', 'Fletching table', 'cube', 'fletching_side', 'fletching_top');
+V('oak_sign', 'Oak wall sign', 'sign', 'sign', 'sign', { clear: true });
+V('oak_fence_gate', 'Oak fence gate', 'gate', 'oak_planks', 'oak_planks', { clear: true });
+
 export const BLOCK = new Map(BLOCKS.map((b) => [b.id, b]));
-export const isFull = (b: Block) => (b.shape === 'cube' || b.shape === 'log' || b.shape === 'front') && !b.clear;
+export const isFull = (b: Block) => (b.shape === 'cube' || b.shape === 'log' || b.shape === 'front' || b.shape === 'piston' || b.shape === 'observer') && !b.clear;
+/** Blocks that fill two spaces and always move together. */
+export const isPair = (b?: Block) => b?.shape === 'door' || b?.shape === 'bed';
 /** Blocks that point somewhere. */
-export const canTurn = (b: Block) => ['stairs', 'front', 'door', 'ladder', 'trapdoor', 'log'].includes(b.shape);
-export const canFlip = (b: Block) => ['stairs', 'slab', 'trapdoor', 'log', 'lantern'].includes(b.shape);
+export const canTurn = (b: Block) => ['stairs', 'front', 'door', 'ladder', 'trapdoor', 'log', 'piston', 'observer', 'plate', 'lever', 'button', 'hopper', 'bed', 'sign', 'gate'].includes(b.shape) || b.id === 'redstone_torch';
+/** The settings you step through with F. */
+export function settings(b: Block): string[] {
+  if (b.id === 'repeater') return ['1 tick', '2 ticks', '3 ticks', '4 ticks'];
+  if (b.id === 'comparator') return ['Compare', 'Subtract'];
+  if (b.id === 'redstone_torch') return ['Standing', 'On the wall'];
+  switch (b.shape) {
+    case 'stairs': return ['Upright', 'Upside down'];
+    case 'slab': return ['Bottom half', 'Top half'];
+    case 'trapdoor': return ['Closed', 'Open'];
+    case 'log': return ['Standing', 'Lying down'];
+    case 'lantern': return ['On floor', 'Hanging'];
+    case 'piston': case 'observer': return ['Sideways', 'Facing up', 'Facing down'];
+    case 'lever': case 'button': return ['On the wall', 'On the floor'];
+    case 'hopper': return ['Points down', 'Points sideways'];
+    default: return [];
+  }
+}
