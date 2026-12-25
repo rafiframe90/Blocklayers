@@ -1,22 +1,6 @@
-import { Build, unkey, type Cell, type Vec } from './build';
-import type { View } from './layers';
-
-type Put = (x: number, y: number, z: number, id: string, f?: number, h?: number) => void;
-export interface Guide { before: string[]; steps: string[]; how: string[]; tips: string[] }
-export interface Project { id: string; name: string; group: 'Redstone' | 'Farms' | 'Buildings'; text: string; size: Vec; look: View | 'corner'; guide?: Guide; cells: () => Map<number, Cell> }
-const make = (p: Omit<Project, 'cells'>, f: (p: Put, b: Build) => void): Project => ({
-  ...p,
-  cells: () => { const b = new Build(); b.size = p.size; f((x, y, z, id, fc = 0, h = 0) => b.set(x, y, z, { id, f: fc, h }), b); return b.cells; },
-});
-const N = 0, E = 1, S = 2, W = 3, UP = 1, DOWN = 2;
-const BACK: View = { axis: 'z', from: 1 };
-/** Puts a block under every wire, repeater and torch that has nothing to stand on. */
-function supports(b: Build, id: string) {
-  for (const [k, c] of [...b.cells]) {
-    const [x, y, z] = unkey(k);
-    if (['redstone_dust', 'repeater'].includes(c.id) || (c.id === 'redstone_torch' && !c.h)) if (y > 0 && !b.get(x, y - 1, z)) b.set(x, y - 1, z, { id, f: 0, h: 0 });
-  }
-}
+import { breeder2, hall, ironPit, raid, sorter, thinDoor } from './projects2';
+import { BACK, DOWN, E, N, S, UP, W, make, supports, type Project } from './projectkit';
+export type { Guide, Project } from './projectkit';
 
 const flush2 = make({
   id: 'flush-door-2x2', name: '2×2 flush door', group: 'Redstone', size: [16, 9, 10], look: BACK,
@@ -60,7 +44,7 @@ const flush2 = make({
 });
 
 const door3 = make({
-  id: 'door-3x3', name: '3×3 piston door', group: 'Redstone', size: [14, 11, 12], look: BACK,
+  hidden: true, id: 'door-3x3', name: '3×3 piston door', group: 'Redstone', size: [14, 11, 12], look: BACK,
   text: 'A big doorway that closes from the sides, top and floor. 9 sticky pistons.',
   guide: {
     before: ['These wires were tested in a redstone simulator with Bedrock rules, not in the game itself. Try it in a creative world first.', 'The front is on the south side. Most of the redstone is under the floor, so dig down 4 blocks or build it raised.', 'The plan shows the door open, with the lever on. That is how you should build it.'],
@@ -110,7 +94,7 @@ const door3 = make({
 });
 
 const iron = make({
-  id: 'iron-farm', name: 'Iron farm', group: 'Farms', size: [20, 17, 20], look: 'corner',
+  hidden: true, id: 'iron-farm', name: 'Iron farm', group: 'Farms', size: [20, 17, 20], look: 'corner',
   text: '20 villagers above a water floor that carries every golem into the lava.',
   guide: {
     before: ['This follows the Bedrock village rules, but it has not been built in the game yet. Try it in a creative world first.', 'Build it at least 100 blocks from any other village, bed or job block.', 'The bottom hopper layer can sit on the ground. Keep the farm loaded: stay within about 60 blocks, or closer if your simulation distance is 4.', 'You need 20 villagers. The farm can start at 10, but 20 lets two golems be alive at once.'],
@@ -147,7 +131,7 @@ const iron = make({
 });
 
 const breeder = make({
-  id: 'villager-breeder', name: 'Villager breeder', group: 'Farms', size: [13, 7, 22], look: 'corner',
+  hidden: true, id: 'villager-breeder', name: 'Villager breeder', group: 'Farms', size: [13, 7, 22], look: 'corner',
   text: 'Farmers grow the food, 6 adults breed, and babies drop into their own room.',
   guide: {
     before: ['This follows the Bedrock village rules, but it has not been built in the game yet. Try it in a creative world first.', 'Build it at least 100 blocks from other villages and from the iron farm. Shared beds stop both from working.', 'You need 2 villagers to start. 6 adults is the full speed for this build.'],
@@ -179,7 +163,7 @@ const breeder = make({
   for (const [x, z] of [[3, 3], [9, 3], [3, 8], [9, 8], [6, 12], [3, 16], [9, 16], [6, 19]]) p(x, 5, z, 'lantern', 0, 1);
 });
 
-export const PROJECTS: Project[] = [flush2, door3, iron, breeder,
+export const PROJECTS: Project[] = [flush2, thinDoor, sorter, ironPit, raid, breeder2, hall, door3, iron, breeder,
   make({ id: 'oak-cottage', name: 'Oak cottage', group: 'Buildings', size: [15, 13, 13], look: 'corner', text: 'A small starter house with a dark oak roof.' }, (p) => {
     for (let x = 0; x < 15; x++) for (let z = 0; z < 13; z++) p(x, 0, z, x > 1 && x < 13 && z > 1 && z < 11 ? 'spruce_planks' : 'grass_block');
     for (let y = 1; y < 5; y++) for (let x = 2; x < 13; x++) for (let z = 2; z < 11; z++) {

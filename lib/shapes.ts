@@ -93,7 +93,8 @@ function make(b: Block, c: Cell, mask: number): Part[] {
     case 'crop': return [{ box: [0, 0, 0.25, 1, 1, 0.25], tex: t }, { box: [0, 0, 0.75, 1, 1, 0.75], tex: t }, { box: [0.25, 0, 0, 0.25, 1, 1], tex: t }, { box: [0.75, 0, 0, 0.75, 1, 1], tex: t }];
     case 'bed': { const top = aimed(c.h ? b.front! : b.top, 2, DIRS[FACING[c.f]]); return [{ box: [0, 0, 0, 1, 9 / 16, 1], tex: [b.side, b.side, top, 'oak_planks', b.side, b.side] }]; }
     case 'sign': return one(turn([0, 4 / 16, 0, 1, 12 / 16, 2 / 16], c.f));
-    case 'gate': return [6, 12].map((y) => ({ box: turn([0, y / 16, 7 / 16, 1, (y + 3) / 16, 9 / 16], c.f), tex: t })).concat([0, 14].map((x) => ({ box: turn([x / 16, 5 / 16, 7 / 16, (x + 2) / 16, 1, 9 / 16], c.f), tex: t })));
+    case 'gate': if (c.h) return [0, 14].flatMap((x) => [{ box: turn([x / 16, 5 / 16, 7 / 16, (x + 2) / 16, 1, 9 / 16], c.f), tex: t }, { box: turn([x / 16, 6 / 16, 9 / 16, (x + 2) / 16, 15 / 16, 1], c.f), tex: t }]);
+      return [6, 12].map((y) => ({ box: turn([0, y / 16, 7 / 16, 1, (y + 3) / 16, 9 / 16], c.f), tex: t })).concat([0, 14].map((x) => ({ box: turn([x / 16, 5 / 16, 7 / 16, (x + 2) / 16, 1, 9 / 16], c.f), tex: t })));
     case 'fence': case 'pane': {
       const pane = b.shape === 'pane';
       const m = pane && !mask ? 15 : mask, out: Part[] = [];

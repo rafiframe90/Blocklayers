@@ -15,7 +15,7 @@ export default function Home() {
       const { Camera3D } = await import('@/lib/scene'); let cam: InstanceType<typeof Camera3D>;
       try { cam = new Camera3D(720, 480, null); } catch { return; }
       const shoot = async (id: string, b: Build, look: Project['look']) => { if (stop) return; const src = cam.shot(b, null, look); setPics((p) => ({ ...p, [id]: src })); await new Promise((r) => setTimeout(r)); };
-      for (const p of PROJECTS) { const b = new Build(); b.replace(p.name, p.size, p.cells()); await shoot(p.id, b, p.look); }
+      for (const p of PROJECTS) { if (p.hidden) continue; const b = new Build(); b.replace(p.name, p.size, p.cells()); await shoot(p.id, b, p.look); }
       for (const e of list.slice(0, 12)) { const s = loadLocal(e.id); if (!s) continue; const b = new Build(); b.replace(s.name, s.size, s.cells); await shoot(e.id, b, PROJECT.get(s.guide)?.look || 'corner'); }
       cam.destroy();
     })();
@@ -30,7 +30,7 @@ export default function Home() {
         {mine.length > 0 && <section><h2>Your builds</h2><div className="cards small">{mine.map((e) => (
           <article key={e.id}><a href={`/build?id=${e.id}`}>{pic(e.id)}<strong>{e.name}</strong><small>{e.blocks} blocks · {new Date(e.at).toLocaleDateString()}</small></a>
             <button className="btn small" aria-label={`Delete ${e.name}`} onClick={() => { if (sure === e.id) { removeLocal(e.id); setMine(listBuilds()); } else setSure(e.id); }}>{sure === e.id ? 'Delete for good' : 'Delete'}</button></article>))}</div></section>}
-        {GROUPS.map((g) => <section key={g}><h2>{g}</h2><div className="cards">{PROJECTS.filter((p) => p.group === g).map((p) => (
+        {GROUPS.map((g) => <section key={g}><h2>{g}</h2><div className="cards">{PROJECTS.filter((p) => p.group === g && !p.hidden).map((p) => (
           <article key={p.id}><a href={`/build?project=${p.id}`}>{pic(p.id)}<strong>{p.name}</strong><span>{p.text}</span><small>{sizeText(p.size)} blocks{g === 'Buildings' ? '' : ' · Bedrock Edition'}</small></a></article>))}</div></section>)}
       </main>
       <footer className="note">Your builds are saved in this browser only. Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</footer>

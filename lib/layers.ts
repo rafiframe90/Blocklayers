@@ -60,7 +60,7 @@ export function layerCells(b: Build, v: View, i: number): { pos: Pos; p: Vec; c:
 export function stateText(c: Cell) {
   const s = BLOCK.get(c.id)!.shape, d = FACING_NAME[c.f].toLowerCase();
   if (s === 'stairs') return `high side ${d}${c.h ? ', upside down' : ''}`;
-  if (s === 'slab') return c.h ? 'top half' : '';
+  if (s === 'slab' && c.id !== 'stonecutter') return c.h ? 'top half' : '';
   if (s === 'door') return `${c.h ? 'top half, ' : ''}on the ${d} edge`;
   if (s === 'ladder') return `on the ${d} edge`;
   if (s === 'trapdoor') return c.h ? `open, on the ${d} edge` : '';
@@ -75,7 +75,7 @@ export function stateText(c: Cell) {
   if (s === 'hopper') return c.h ? `spout ${d}` : 'spout down';
   if (s === 'bed') return `${c.h ? 'pillow end' : 'foot end'}, pillow ${d}`;
   if (s === 'sign') return `on the block to the ${d}`;
-  if (s === 'gate') return c.f % 2 ? 'across north to south' : 'across east to west';
+  if (s === 'gate') return (c.h ? 'open, ' : '') + (c.f % 2 ? 'across north to south' : 'across east to west');
   return '';
 }
 export const cellName = (c: Cell) => { const t = stateText(c); return BLOCK.get(c.id)!.name + (t ? ` (${t})` : ''); };

@@ -4,7 +4,7 @@ Plan Minecraft builds in 3D in the browser, slice them along X, Y or Z, and prin
 
 ## What it does
 
-- **Home page:** ready-made projects and your saved builds. The 2×2 flush door, 3×3 door, iron farm and villager breeder are made for Bedrock Edition and come with a build guide.
+- **Home page:** ready-made projects and your saved builds. The doors, item sorter, iron farm, raid farm, villager breeder and trading hall are made for Bedrock Edition and come with a build guide.
 - **3D builder:** place, erase, swap, fill, boxes and walls, copy, move, turn, mirror, undo and redo. Builds can be up to 64×64×64.
 - **Layers:** draw directly on any layer. Y goes floor by floor. X and Z are slices from the side. Each can start from either end.
 - **Printing:** a cover with a 3D picture and materials list, then a plan for each layer with its blocks and written steps. Colour prints use the block pictures. Black and white prints use letters.
@@ -33,7 +33,7 @@ In Vercel, choose **Add New → Project**, import this repository and press **De
 | --- | --- |
 | `lib/blocks.ts` | The list of blocks. Add new ones here. |
 | `lib/textures.ts` | Block pictures, drawn in code. None are Minecraft's own files. |
-| `lib/projects.ts` | The ready-made projects and their guides. Add new ones here. |
+| `lib/projects.ts`, `lib/projects2.ts` | The ready-made projects and their guides. Add new ones here. |
 | `lib/shapes.ts` | Stairs, slabs, fences, doors and other shapes |
 | `lib/layers.ts` | X, Y and Z slicing, and the written steps |
 | `lib/scene.ts` | The 3D view |

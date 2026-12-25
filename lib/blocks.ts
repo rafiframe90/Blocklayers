@@ -104,6 +104,7 @@ R('honey_block', 'Honey block', 'cube', 'honey', 'honey');
 R('hopper', 'Hopper', 'hopper', 'hopper', 'hopper_top', { clear: true });
 R('dispenser', 'Dispenser', 'front', 'furnace_side', 'furnace_side', { front: 'dispenser_front' });
 R('dropper', 'Dropper', 'front', 'furnace_side', 'furnace_side', { front: 'dispenser_front' });
+R('copper_bulb', 'Copper bulb', 'cube', 'copper_bulb');
 R('target', 'Target', 'cube', 'target');
 R('redstone_lamp', 'Redstone lamp', 'cube', 'redstone_lamp');
 R('rail', 'Rail', 'plate', 'rail', 'rail', { clear: true });
@@ -115,6 +116,21 @@ V('farmland', 'Farmland', 'cube', 'dirt', 'farmland');
 V('carrots', 'Carrots', 'crop', 'carrots', 'carrots_top', { clear: true });
 V('composter', 'Composter', 'cube', 'composter', 'composter_top');
 V('fletching_table', 'Fletching table', 'cube', 'fletching_side', 'fletching_top');
+V('dirt_path', 'Dirt path', 'cube', 'path_side', 'path_top');
+V('barrel', 'Barrel', 'cube', 'barrel_side', 'barrel_top');
+V('lectern', 'Lectern (librarian)', 'cube', 'lectern', 'lectern_top');
+V('smithing_table', 'Smithing table (toolsmith)', 'cube', 'smithing_side', 'smithing_top');
+V('grindstone', 'Grindstone (weaponsmith)', 'cube', 'grindstone');
+V('blast_furnace', 'Blast furnace (armorer)', 'front', 'blast_side', 'blast_side', { front: 'blast_front' });
+V('smoker', 'Smoker (butcher)', 'front', 'smoker_side', 'smoker_side', { front: 'smoker_front' });
+V('loom', 'Loom (shepherd)', 'cube', 'loom_side', 'loom_top');
+V('cartography_table', 'Cartography table', 'cube', 'carto_side', 'carto_top');
+V('stonecutter', 'Stonecutter (mason)', 'slab', 'stone', 'cutter_top');
+V('cauldron', 'Cauldron (leatherworker)', 'cube', 'cauldron', 'cauldron_top');
+V('brewing_stand', 'Brewing stand (cleric)', 'crop', 'brewing', 'brewing', { clear: true });
+V('scaffolding', 'Scaffolding', 'cube', 'scaffold', 'scaffold_top', { clear: true });
+V('soul_sand', 'Soul sand', 'cube', 'soul_sand');
+V('cobblestone_wall', 'Cobblestone wall', 'fence', 'cobblestone', 'cobblestone', { clear: true });
 V('oak_sign', 'Oak wall sign', 'sign', 'sign', 'sign', { clear: true });
 V('oak_fence_gate', 'Oak fence gate', 'gate', 'oak_planks', 'oak_planks', { clear: true });
 
@@ -131,12 +147,13 @@ export function settings(b: Block): string[] {
   if (b.id === 'redstone_torch') return ['Standing', 'On the wall'];
   switch (b.shape) {
     case 'stairs': return ['Upright', 'Upside down'];
-    case 'slab': return ['Bottom half', 'Top half'];
+    case 'slab': return b.id === 'stonecutter' ? [] : ['Bottom half', 'Top half'];
     case 'trapdoor': return ['Closed', 'Open'];
     case 'log': return ['Standing', 'Lying down'];
     case 'lantern': return ['On floor', 'Hanging'];
     case 'piston': case 'observer': return ['Sideways', 'Facing up', 'Facing down'];
     case 'lever': case 'button': return ['On the wall', 'On the floor'];
+    case 'gate': return ['Closed', 'Open'];
     case 'hopper': return ['Points down', 'Points sideways'];
     default: return [];
   }
