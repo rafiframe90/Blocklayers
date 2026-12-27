@@ -4,7 +4,7 @@ export type Vec = [number, number, number];
 /** f: 0 north, 1 east, 2 south, 3 west. h: the setting, see settings() in blocks.ts. For doors and beds, 1 is the upper half or the pillow end. */
 export interface Cell { id: string; f: number; h: number }
 export type Axis = 'x' | 'y' | 'z';
-export const MAX = 64;
+export const MAX = 128;
 const S = 128;
 export const key = (x: number, y: number, z: number) => x + z * S + y * S * S;
 export const unkey = (k: number): Vec => [k % S, Math.floor(k / (S * S)), Math.floor(k / S) % S];

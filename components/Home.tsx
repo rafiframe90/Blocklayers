@@ -24,7 +24,7 @@ export default function Home() {
   const pic = (id: string) => <span className="pic">{pics[id] && <img src={pics[id]} alt="" />}</span>;
   return (
     <div className="home">
-      <header className="top"><span className="logo">BlockLayers</span><nav className="wrap"><a className="btn go" href="/build?new=1">New empty build</a></nav></header>
+      <header className="top"><span className="logo">BlockLayers</span><nav className="wrap"><a className="btn dark" href="/items">Where every item goes</a><a className="btn go" href="/build?new=1">New empty build</a></nav></header>
       <main>
         <div className="intro"><h1>Build it in 3D. Print every layer.</h1><p>Pick a project, change it how you like, then print it floor by floor or slice by slice. The redstone and farms are made for Bedrock Edition.</p></div>
         {mine.length > 0 && <section><h2>Your builds</h2><div className="cards small">{mine.map((e) => (

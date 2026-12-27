@@ -7,6 +7,7 @@ import { PROJECT } from '@/lib/projects';
 import type { Hit } from '@/lib/scene';
 import { download, lastId, loadLocal, newId, saveLocal } from '@/lib/storage';
 import { brushCell, clear, copy, fillBox, flood, paste, put, span, turnClip, type Brush, type Clipboard, type Tool } from './actions';
+import { PLACES } from '@/lib/places';
 import GuideText from './GuideText';
 import BuildsDialog from './BuildsDialog';
 import LayerView from './LayerView';
@@ -110,6 +111,7 @@ export default function Editor() {
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
   const guide = PROJECT.get(build.guide)?.guide;
+  const placeAt = useMemo(() => (PROJECT.get(build.guide)?.places ? new Map(PLACES.map((p) => [p.pos.join(), `${p.code}: ${p.item[1]}`])) : null), [build.guide]);
   const all = useMemo(() => countBlocks(build.cells.values()), [version, build]);
   const here = useMemo(() => countBlocks(layerCells(build, view, layer).map((q) => q.c)), [version, build, view, layer]);
   const readFile = async (f?: File) => { if (!f) return; try { const s = parseSaved(JSON.parse(await f.text())); open(newId(), s.name, s.size, s.cells, s.guide); if (s.unknown) say(`${s.unknown} blocks in this file are not known here and were left out.`); } catch { say('That file is not a BlockLayers build.'); } };
@@ -144,7 +146,7 @@ export default function Editor() {
           <div className="pane three"><View3D build={build} version={version} view={view} layer={layer} clip={clip} tool={tool} corner={corner} depth={brush.depth} pasteSize={clipb?.size || null} selection={sel} onAct={act} onPick={(h) => h.block && pickBlock(h.cell)} /></div>
           <div className="pane right" data-side={side}>
             <div className="seg side-tabs"><button aria-pressed={side === 'layer'} onClick={() => setSide('layer')}>Layer</button><button aria-pressed={side === 'list'} onClick={() => setSide('list')}>Materials</button>{guide && <button aria-pressed={side === 'guide'} onClick={() => setSide('guide')}>Guide</button>}</div>
-            {guide && <div className="guide-pane"><GuideText guide={guide} /></div>}
+            {guide && <div className="guide-pane">{PROJECT.get(build.guide)?.places && <p className="to-list"><a className="btn go" href="/items" target="_blank">Where every item goes</a></p>}<GuideText guide={guide} /></div>}
             <div className="layer-pane">
               <div className="layer-ctl">
                 <div className="row"><div className="seg axes" role="group" aria-label="Slice along">{(['y', 'x', 'z'] as Axis[]).map((a) => <button key={a} aria-pressed={view.axis === a} onClick={() => setView({ axis: a, from: 0 })}>{a.toUpperCase()}</button>)}</div>
@@ -153,7 +155,7 @@ export default function Editor() {
                 <div className="row"><strong className="lnum">Layer {layer + 1}<span> of {n} · {view.axis.toUpperCase()}{layerCoord(build.size, view, layer) + 1}</span></strong><label className="check"><input type="checkbox" checked={ghost} onChange={(e) => setGhost(e.target.checked)} />Faint previous</label><label className="check"><input type="checkbox" checked={clip} onChange={(e) => setClip(e.target.checked)} />Hide later in 3D</label></div>
                 <p className="note">{viewText(view)}</p>
               </div>
-              <LayerView build={build} version={version} view={view} layer={layer} ghost={ghost} tool={tool} selection={sel} pasteSize={clipb?.size || null} onPoint={point} onRect={rect} />
+              <LayerView placeAt={placeAt} build={build} version={version} view={view} layer={layer} ghost={ghost} tool={tool} selection={sel} pasteSize={clipb?.size || null} onPoint={point} onRect={rect} />
             </div>
             <div className="list-pane"><h3>Layer {layer + 1}</h3>{here.length ? <Materials list={here} /> : <p className="note">This layer is empty.</p>}<h3>Whole build</h3>{all.length ? <Materials list={all} /> : <p className="note">Place a block to start the list.</p>}<p className="note legal">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p></div>
           </div>

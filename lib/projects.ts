@@ -1,3 +1,4 @@
+import { tower } from './projects3';
 import { breeder2, hall, ironPit, raid, sorter, thinDoor } from './projects2';
 import { BACK, DOWN, E, N, S, UP, W, make, supports, type Project } from './projectkit';
 export type { Guide, Project } from './projectkit';
@@ -163,7 +164,7 @@ const breeder = make({
   for (const [x, z] of [[3, 3], [9, 3], [3, 8], [9, 8], [6, 12], [3, 16], [9, 16], [6, 19]]) p(x, 5, z, 'lantern', 0, 1);
 });
 
-export const PROJECTS: Project[] = [flush2, thinDoor, sorter, ironPit, raid, breeder2, hall, door3, iron, breeder,
+export const PROJECTS: Project[] = [tower, sorter, flush2, thinDoor, ironPit, raid, breeder2, hall, door3, iron, breeder,
   make({ id: 'oak-cottage', name: 'Oak cottage', group: 'Buildings', size: [15, 13, 13], look: 'corner', text: 'A small starter house with a dark oak roof.' }, (p) => {
     for (let x = 0; x < 15; x++) for (let z = 0; z < 13; z++) p(x, 0, z, x > 1 && x < 13 && z > 1 && z < 11 ? 'spruce_planks' : 'grass_block');
     for (let y = 1; y < 5; y++) for (let x = 2; x < 13; x++) for (let z = 2; z < 11; z++) {

@@ -244,7 +244,7 @@ export const hall = make({
 
 const ITEMS = [
   ...['white', 'light_gray', 'gray', 'black', 'brown', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'light_blue', 'blue', 'purple', 'magenta', 'pink'].map((c) => c + '_wool'),
-  'cobblestone', 'stone', 'cobbled_deepslate', 'dirt', 'sand', 'gravel', 'oak_log', 'spruce_log', 'birch_log', 'cherry_log', 'coal_block', 'iron_block', 'gold_block', 'redstone_block', 'diamond_block', 'emerald_block',
+  'cobblestone', 'stone', 'cobbled_deepslate', 'dirt', 'sand', 'gravel', 'oak_log', 'spruce_log', 'birch_log', 'cherry_log', 'coal_block', 'iron_block', 'gold_block', 'lapis_block', 'diamond_block', 'emerald_block',
 ];
 export const sorter = make({
   id: 'item-sorter', name: 'Item sorter hall', group: 'Redstone', size: [21, 8, 23], look: 'corner',

@@ -6,6 +6,7 @@ import { cellName, gridSize, sideNames, toGrid, toWorld, type View, axisIndex, l
 import type { Tool } from './actions';
 
 interface Props {
+  placeAt: Map<string, string> | null;
   build: Build; version: number; view: View; layer: number; ghost: boolean; tool: Tool; selection: [Vec, Vec] | null; pasteSize: Vec | null;
   onPoint: (p: Vec, erase: boolean) => void; onRect: (a: Vec, b: Vec) => void;
 }
@@ -68,7 +69,7 @@ export default function LayerView(p: Props) {
           onPointerUp={finish} onPointerCancel={finish} onPointerLeave={() => setHover(null)} />
       </div>
       <div className="layer-foot">
-        <span className="where">{pos ? <>X{pos[0] + 1} Y{pos[1] + 1} Z{pos[2] + 1}{over ? ` · ${cellName(over)}` : ' · empty'}</> : <>Left is {names[0].toLowerCase()}, right is {names[1].toLowerCase()}</>}</span>
+        <span className="where">{pos ? <>X{pos[0] + 1} Y{pos[1] + 1} Z{pos[2] + 1}{over ? ` · ${p.placeAt?.get(pos.join()) || cellName(over)}` : ' · empty'}</> : <>Left is {names[0].toLowerCase()}, right is {names[1].toLowerCase()}</>}</span>
         <span className="zoom"><button className="btn sq" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom / 1.5))}>−</button><button className="btn sq" aria-label="Zoom in" disabled={zoom > 5} onClick={() => setZoom(zoom * 1.5)}>+</button></span>
       </div>
     </div>
