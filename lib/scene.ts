@@ -114,7 +114,7 @@ export interface Hit { cell: Vec; next: Vec; block: boolean }
 /** The interactive 3D view. */
 export class Stage {
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.5, 2500);
   renderer: THREE.WebGLRenderer;
   controls: OrbitControls;
   clip: Clip | null = null;
@@ -131,7 +131,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio)); this.renderer.setClearColor(SKY);
     host.appendChild(this.renderer.domElement);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.maxPolarAngle = Math.PI * 0.95; this.controls.minDistance = 2; this.controls.maxDistance = 260;
+    this.controls.maxPolarAngle = Math.PI * 0.95; this.controls.minDistance = 2; this.controls.maxDistance = 700;
     this.controls.addEventListener('change', this.draw);
     this.scene.add(this.world, this.ground, this.box, this.sel, this.slice);
     this.box.visible = this.sel.visible = this.slice.visible = false;
@@ -147,8 +147,10 @@ export class Stage {
 
   home() {
     const [w, h, d] = this.build.size, r = Math.max(w, d, h * 1.1);
-    this.controls.target.set(w / 2, Math.min(h * 0.28, r * 0.25), d / 2);
-    const k = 1.22 * (this.camera.aspect < 1.1 ? 1.1 / Math.max(this.camera.aspect, 0.5) : 1);
+    // Very big builds are mostly tower, so look at the middle of them and come closer.
+    const big = r > 128;
+    this.controls.target.set(w / 2, big ? h * 0.42 : Math.min(h * 0.28, r * 0.25), d / 2);
+    const k = (big ? 0.88 : 1.22) * (this.camera.aspect < 1.1 ? 1.1 / Math.max(this.camera.aspect, 0.5) : 1);
     this.camera.position.set(w / 2 + r * 0.8 * k, r * 0.82 * k, d / 2 + r * 1.15 * k); this.controls.update(); this.draw();
   }
   sync() {
@@ -228,7 +230,7 @@ export class Camera3D {
     // Look from the open side of the slices, so the newest layer is always visible.
     const sx = from !== 'corner' && from.axis === 'x' && from.from ? -1 : 1, sz = from !== 'corner' && from.axis === 'z' && from.from ? -1 : 1;
     const dir = new THREE.Vector3(0.8 * sx, 0.72, sz).normalize(), mid = new THREE.Vector3(...lo.map((v, i) => (v + hi[i]) / 2) as Vec);
-    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000); cam.position.copy(mid).addScaledVector(dir, 300); cam.lookAt(mid); cam.updateMatrixWorld();
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000); cam.position.copy(mid).addScaledVector(dir, 700); cam.lookAt(mid); cam.updateMatrixWorld();
     let mx = 0, my = 0;
     for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]).applyMatrix4(cam.matrixWorldInverse); mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y)); }
     const k = Math.max(mx / this.w, my / this.h) * 1.05; cam.left = -k * this.w; cam.right = k * this.w; cam.top = k * this.h; cam.bottom = -k * this.h; cam.updateProjectionMatrix();

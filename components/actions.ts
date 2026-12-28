@@ -1,5 +1,5 @@
 import { BLOCK, canTurn, isPair, settings } from '@/lib/blocks';
-import { key, other, type Axis, type Build, type Cell, type Vec } from '@/lib/build';
+import { key, other, unkey, type Axis, type Build, type Cell, type Vec } from '@/lib/build';
 import { axisIndex } from '@/lib/layers';
 
 export type Tool = 'place' | 'erase' | 'paint' | 'fill' | 'box' | 'select' | 'pick' | 'paste';
@@ -59,7 +59,7 @@ export function copy(b: Build, lo: Vec, hi: Vec): Clipboard {
 export function clear(b: Build, lo: Vec, hi: Vec) {
   b.edit(() => { for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) for (let x = lo[0]; x <= hi[0]; x++) b.set(x, y, z, undefined); });
 }
-const split = (k: number): Vec => [k % 128, Math.floor(k / 16384), Math.floor(k / 128) % 128];
+const split = unkey;
 export function paste(b: Build, c: Clipboard, at: Vec) {
   const pair = (q: Cell) => isPair(BLOCK.get(q.id));
   const has = new Map(c.cells);

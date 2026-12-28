@@ -4,13 +4,13 @@ export type Vec = [number, number, number];
 /** f: 0 north, 1 east, 2 south, 3 west. h: the setting, see settings() in blocks.ts. For doors and beds, 1 is the upper half or the pillow end. */
 export interface Cell { id: string; f: number; h: number }
 export type Axis = 'x' | 'y' | 'z';
-export const MAX = 128;
-const S = 128;
+export const MAX = 256;
+const S = 256;
 export const key = (x: number, y: number, z: number) => x + z * S + y * S * S;
 export const unkey = (k: number): Vec => [k % S, Math.floor(k / (S * S)), Math.floor(k / S) % S];
 export const same = (a?: Cell, b?: Cell) => a === b || (!!a && !!b && a.id === b.id && a.f === b.f && a.h === b.h);
 
-export interface Saved { app: 'blocklayers'; v: 1; name: string; size: Vec; palette: [string, number, number][]; data: number[]; guide?: string }
+export interface Saved { app: 'blocklayers'; v: 1 | 2; name: string; size: Vec; palette: [string, number, number][]; data: number[]; guide?: string }
 /** Where the other half of a door or bed is. */
 export function other(c: Cell, p: Vec): Vec {
   const s = c.h ? -1 : 1;
@@ -106,7 +106,7 @@ export class Build {
       const n = data.length;
       if (n && data[n - 1] === i && data[n - 3] + data[n - 2] === k) data[n - 2]++; else data.push(k, 1, i);
     }
-    return { app: 'blocklayers', v: 1, name: this.name, size: this.size, palette: pal, data, guide: this.guide || undefined };
+    return { app: 'blocklayers', v: 2, name: this.name, size: this.size, palette: pal, data, guide: this.guide || undefined };
   }
 }
 
@@ -116,9 +116,11 @@ export function parseSaved(raw: unknown): { name: string; size: Vec; cells: Map<
   const bad = new Error('That file is not a BlockLayers build.');
   if (!s || s.app !== 'blocklayers' || !Array.isArray(s.size) || s.size.length !== 3 || !Array.isArray(s.palette) || !Array.isArray(s.data)) throw bad;
   if (!s.size.every((n) => Number.isInteger(n) && n >= 1 && n <= MAX)) throw bad;
+  // Version 1 had room for 128 blocks a side, so its place numbers are different.
+  const now = s.v === 2 ? (k: number) => k : (k: number) => key(k % 128, Math.floor(k / 16384), Math.floor(k / 128) % 128);
   const cells = new Map<number, Cell>(); let unknown = 0;
   for (let i = 0; i + 2 < s.data.length; i += 3) {
-    const [k, n, p] = s.data.slice(i, i + 3), e = s.palette[p];
+    const [k0, n, p] = s.data.slice(i, i + 3), e = s.palette[p], k = now(k0);
     if (!Number.isInteger(k) || !Number.isInteger(n) || k < 0 || n < 1 || n > MAX || !e) throw bad;
     for (let j = 0; j < n; j++) {
       if (!unkey(k + j).every((v, a) => v < s.size[a])) continue;

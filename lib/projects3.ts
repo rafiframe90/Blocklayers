@@ -1,6 +1,7 @@
 import { BLOCK } from './blocks';
+import { crack, dragon } from './dragon';
 import { AUTO, HAND } from './itemdata';
-import { BULK, PER_FLOOR, T, at, bulkPlace, floorY } from './places';
+import { BULK, COLS, PER_SIDE, PER_TURN, SHELF, SLOTS, STEPS, T, at, bulkPlace, level } from './places';
 import { E, N, S, W, make } from './projectkit';
 
 const BASE = 'smooth_stone', DUST = 'redstone_dust', REP = 'repeater', TORCH = 'redstone_torch', GLASS = 'glass';
@@ -34,295 +35,277 @@ export function displayBlock(id: string): string {
 }
 
 
-/** Each hall is its own world. */
-const LOOK = [
-  { main: 'blackstone_bricks', second: 'nether_bricks', key: 'gold_block', light: 'glowstone', stair: 'nether_bricks_stairs', floor: 'blackstone', line: 'red_concrete', glass: 'red_glass', dye: 'red' },
-  { main: 'prismarine_bricks', second: 'dark_prismarine', key: 'lapis_block', light: 'sea_lantern', stair: 'dark_prismarine_stairs', floor: 'prismarine', line: 'light_blue_concrete', glass: 'light_blue_glass', dye: 'light_blue' },
-  { main: 'spruce_planks', second: 'dark_oak_planks', key: 'moss', light: 'glowstone', stair: 'dark_oak_stairs', floor: 'mossy_stone_bricks', line: 'green_concrete', glass: 'lime_glass', dye: 'lime' },
-  { main: 'end_stone_bricks', second: 'purple_concrete', key: 'amethyst', light: 'sea_lantern', stair: 'end_stone_bricks_stairs', floor: 'end_stone', line: 'magenta_concrete', glass: 'purple_glass', dye: 'purple' },
-];
-const STONE = 'deepslate_bricks', PALE = 'smooth_stone';
+const LOG = 'dark_oak_log', WOOD = 'spruce_planks', WHITE = 'calcite', GLOW = 'glowstone', STONE = 'deepslate_bricks', DARK = 'blackstone', TRIM = 'blackstone_bricks';
+/** The same "random" number for the same spot every time. */
+const dice = (x: number, y: number, z: number) => { let h = (x * 374761393 + y * 668265263 + z * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-export const star = make({
-  id: 'storage-star', name: 'Four Worlds storage base', group: 'Redstone', size: [T.size, T.height, T.size], look: 'corner', places: true,
-  text: 'A round hall under a glass dome, with a Nether, Ocean, Forest and End hallway. Sorts every stackable item, and all of it loads while you stand in the middle.',
+export const lavaDragon = make({
+  id: 'storage-dragon', name: 'Lava dragon storage', group: 'Redstone', size: [T.size, T.height, T.size], look: 'corner', places: true,
+  text: 'A giant lava dragon stands on a gothic castle tower, with its tail hanging over the edge. Inside, one gallery winds up 7 times and sorts every stackable item on the way.',
   guide: {
     before: [
       'This is our own design. It has the features of the video below, rebuilt for Bedrock Edition 26.70.',
-      'No block is more than 52 blocks from the beacon in the middle. Stand in the round hall while it sorts, and everything runs, even with simulation distance 4, the lowest setting. From the end of a hall, the far side can stop.',
-      'It is huge: about 6,600 hoppers (33,000 iron ingots) and 1,400 comparators. Build it in creative, or do it one wall at a time. On a phone or an old console, this many hoppers can make the game slow.',
+      'Every part that works is within 53 blocks of the middle. Only the dragon reaches out further. Stand in the garden while it sorts, and everything runs, even with simulation distance 4, the lowest setting.',
+      'It is huge: about 7,600 hoppers (38,000 iron ingots) and 1,500 comparators. Build it in creative, or do it one quarter turn at a time. On a phone or an old console, this many hoppers can make the game slow.',
       'The locks and the input clock were tested in a redstone simulator, not in the game. Build one slice and the input first, and test them.',
-      'The basement is 12 blocks deep, so dig that first. Layer 13 is the ground floor.',
+      'The dragon and the keep under it are only decoration. You can build the storage first and add them later. The dragon is made of concrete, terracotta and nether bricks. Part of the cracks are glowstone, so they light up at night.',
+      'It is 240 blocks tall. Minecraft stops at height 320, so put the garden at height 100 or lower.',
+      'The cellar is 12 blocks deep, so dig that first. Layer 13 is the garden.',
     ],
     steps: [
-      'Mark the middle with the beacon. Build the round hall and one hallway on the ground floor first.',
+      'Mark the middle with the ladder in the keep. Build the garden and the first quarter of the gallery, which starts in the north-west and goes up clockwise.',
       'One slice is: lower hopper, torch under it, two repeaters, three dust, comparator, upper hopper, two barrels and a display block.',
+      'Between the slices stand pillars. Keep them solid. They stop the wires of one part from touching the next.',
       'Set up every upper hopper before you use the line. The item list shows how many you need: 41 for most things, 10 for things that stack to 16. Put 1 renamed junk item in each of the other 4 slots.',
       'A place that you do not use yet must be blocked: put 5 different renamed junk items in its upper hopper. An empty one swallows everything.',
       'The display blocks show the colour or material of each place. If the block is not the item itself, hang an item frame with the item on it.',
-      'Build the line of hoppers on top. It goes round all four halls, then drops to the floor below.',
-      'Build the item lift: soul sand at the bottom, water sources all the way up (use kelp), then the dropper and its clock.',
-      'Add the basement: bulk under the Nether and Ocean halls, tool shelves under the Forest and End halls.',
-      'Add the four corner towers, the roofs and the dome.',
+      'Follow the line of hoppers as it winds down. At two pillars in each quarter it drops one block.',
+      'Build the item lift in the north-west: soul sand at the bottom, water sources all the way up (use kelp), then the dropper and its clock.',
+      'Add the cellar, the outside wall, the keep in the middle, and last the dragon. Follow the layers up. The dragon is hollow, which saves blocks.',
     ],
     how: [
-      'Put anything into the four input barrels. The dropper shoots it into the lift, and it floats up to floor 5. From there it passes every sorting place on the way down.',
-      'What finds no place ends in the unsorted barrels in the basement, below the lift.',
-      'Each floor has its own input barrel, up on the round wall to the left of the Nether hall. Use it when you know the floor. It is much faster than the full trip, which takes about 14 minutes.',
-      'The lamp beside the input is on while the first barrel still has items in it.',
-      'The bulk halls have their own input: the barrel in the ground floor, below the input of floor 1. Each bulk place holds 3 double chests.',
+      'Put anything into the four input barrels beside the lift. Place 1-N-01 is right behind the input wiring: reach over it.',
+      'What you put in floats to the top, then runs down the whole spiral, past every sorting place.',
+      'What finds no place ends in the unsorted barrels in the cellar, below the start of the gallery.',
+      'The lamp beside the input is on while the first barrel still has items in it. A full trip takes about 17 minutes.',
+      'Bulk has its own input: the barrel in the floor under the gallery, in the south-east. Each bulk place holds 3 barrels.',
     ],
     tips: [
-      'Tools, armour, potions, discs and everything else that does not stack: put those on the basement shelves by hand. The item list has a barrel for each of them.',
-      'Corner towers: smelter in the north-west, portals in the north-east, workshop in the south-east, music and shulker loading in the south-west.',
+      'Tools, armour, potions, discs and everything else that does not stack: put those on the cellar shelves by hand. The item list has a barrel for each of them.',
+      'Magma blocks hurt when you stand on them. There are some on the perch and in the walls: sneak there, or use orange concrete.',
+      'The ladder in the keep goes from the garden up to the dragon.',
+      'The way in is the arch in the south-east. It leads under the gallery into the garden.',
+      'Two water lifts save you the walk. The north one goes up and the south one goes down. They stop at every turn.',
+      'In the garden: smelter in the north-west, portal in the north-east, workshop in the south-east, music and shulker loading in the south-west.',
       'Full shulker boxes: put one on an unload hopper beside the input and it empties itself. Take the box away by hand.',
-      'An end portal cannot be made in survival. The green ring in the portal tower shows the size. Build the base over a stronghold if you want a real one.',
-      'The attics under the roofs are dark. Put torches there, so no monsters appear.',
+      'An end portal cannot be made in survival. The green ring shows the size. Build over a stronghold if you want a real one.',
+      'The garden is open to the sky. Keep it lit, so no monsters appear.',
       'Never put your renamed junk items into the input.',
-      'Gold, lapis and amethyst are only decoration. To save them, use Swap or Fill here to change them to yellow, blue and purple concrete before you print.',
     ],
     credit: { text: 'Features based on the video by FoundInMN:', url: 'https://www.youtube.com/watch?v=6UUEaCpTUSc' },
   },
 }, (p, b) => {
-  const G = T.base, M = T.mid, top = floorY(T.floors) + T.pitch, last = T.first + T.run - 1, endU = last + 1;
+  const G = T.base, M = T.mid, turns = T.turns;
   const put = (a: number, u: number, v: number, y: number, id: string, f = 0, h = 0) => { const [x, z] = at(a, u, v); p(x, y, z, id, f, h); };
   const wipe = (x: number, y: number, z: number) => b.set(x, y, z, undefined);
-  const r = (x: number, z: number) => Math.hypot(x - M, z - M);
-  const disc = (R: number, f: (x: number, z: number, r: number) => void) => { for (let x = M - 17; x <= M + 17; x++) for (let z = M - 17; z <= M + 17; z++) { const q = r(x, z); if (q < R) f(x, z, q); } };
-  /** Which hall a spot in the round middle belongs to. */
-  const near = (x: number, z: number) => (Math.abs(x - M) > Math.abs(z - M) ? (x > M ? 1 : 3) : z > M ? 2 : 0);
-  const inHub = (x: number, z: number) => Math.abs(x - M) < 15 && Math.abs(z - M) < 15 && r(x, z) < 15.7;
+  const empty = (x: number, y: number, z: number) => !b.get(x, y, z);
+  /** Quarter, u and v of a spot. */
+  const where = (x: number, z: number) => { const dx = x - M, dz = z - M; if (-dz >= Math.abs(dx) && !(dx === dz && dx < 0)) return { a: 0, u: -dz, v: dx }; if (dx >= Math.abs(dz)) return { a: 1, u: dx, v: dz }; if (dz >= Math.abs(dx)) return { a: 2, u: dz, v: -dx }; return { a: 3, u: -dx, v: -dz }; };
+  const round = (R0: number, R1: number, f: (x: number, z: number, r: number) => void) => { const n = Math.ceil(R1); for (let x = M - n; x <= M + n; x++) for (let z = M - n; z <= M + n; z++) { const r = Math.hypot(x - M, z - M); if (r >= R0 && r < R1) f(x, z, r); } };
 
-  /** One sorting slice, without barrels. s is -1 for the left wall and 1 for the right wall. */
-  const slice = (a: number, s: number, u: number, y: number, show: string) => {
-    const out = (a + (s < 0 ? 1 : 3)) & 3, back = (out + 2) & 3, q = (d: number, dy: number, id: string, f = 0, h = 0) => put(a, u, s * (T.wall - d), y + dy, id, f, h);
-    q(0, 1, TORCH, back, 1); q(0, 2, 'hopper', out, 1); q(0, 3, 'hopper', out, 1);
-    q(-1, 1, BASE); q(-1, 2, BASE); q(-1, 3, 'comparator', back, 0);
+  // ---- Garden ----
+  round(0, 50.6, (x, z, r) => {
+    const swirl = ((Math.atan2(z - M, x - M) / (Math.PI * 2)) * 4 + r / 15 + 8) % 1;
+    p(x, G, z, r > 34 ? (dice(x, 0, z) < 0.3 ? 'stone_bricks' : STONE) : r < 13 && r > 11.6 ? 'stone_bricks' : swirl < 0.24 ? (swirl > 0.1 && swirl < 0.14 && Math.round(r) % 5 === 0 ? GLOW : dice(x, 1, z) < 0.4 ? 'gravel' : 'dirt_path') : 'grass_block');
+  });
+
+  // ---- The gallery: floor, ceiling light, rail and outside wall, winding up ----
+  for (let t = 0; t <= turns; t++) round(35, 50.6, (x, z, r) => {
+    const w = where(x, z), y = level(t, w.a, w.v), step = STEPS.includes(w.v), roof = t === turns;
+    if (roof) { if (r < 49.6) p(x, y, z, r > 47 || r < 37 ? TRIM : Math.abs(r - 42) < 0.55 && (w.v + 60) % 5 === 0 ? GLOW : dice(x, y, z) < 0.6 ? 'stone_bricks' : dice(x, y, z) < 0.8 ? 'cobblestone' : 'andesite'); }
+    else if (r < 49.6) p(x, y, z, r < 36 ? LOG : Math.abs(r - 39) < 0.55 && (w.v + 60) % 4 === 0 ? GLOW : r < 37 || r > 41 ? 'dark_oak_planks' : WOOD);
+    // Rail with plants, where there is a drop.
+    if (r < 36 && (y > G)) p(x, y + 1, z, step ? 'dark_oak_fence' : (w.v + 60) % 5 === 0 ? 'lantern' : 'dark_oak_fence');
+    // Stair in front of the pillar where the floor goes up.
+    if (step && !roof && r >= 36 && r < 42) p(x, y + 1, z, 'spruce_stairs', (w.a + 1) & 3);
+    // The first turn stands on the ground while it is low.
+    if (t === 0 && y - G < 4 && y > G) for (let i = G + 1; i < y; i++) p(x, i, z, STONE);
+  });
+  // ---- Outside: a gothic castle wall with buttresses, pointed windows and cracks of lava ----
+  const RIM = 80, BAY = Math.PI / 8;
+  /** Weathered stone: dark at the foot, lighter towards the top. */
+  const rock = (x: number, y: number, z: number) => {
+    if (y > G + 4 && crack([x + Math.sin(y * 0.3) * 1.5, y, z], 17, 40) < 0.75 && Math.sin(x * 0.09 + 1) + Math.sin(z * 0.08 + y * 0.07) > 0.15 - (y - 60) * 0.006) return dice(x, y, z) < 0.45 ? 'orange_concrete' : dice(x, y, z) < 0.8 ? 'magma' : 'yellow_concrete';
+    const t = (y - G) / (RIM - G) + (dice(x >> 1, y >> 1, z >> 1) - 0.5) * 0.5, d = dice(x, y, z);
+    return t < 0.18 ? (d < 0.5 ? 'deepslate_bricks' : 'cobbled_deepslate') : t < 0.42 ? (d < 0.55 ? 'deepslate_bricks' : d < 0.8 ? 'tuff' : 'cobblestone') : d < 0.62 ? 'stone_bricks' : d < 0.76 ? 'cobblestone' : d < 0.9 ? 'andesite' : 'tuff';
+  };
+  round(49.6, 57.5, (x, z, r) => {
+    const ang = Math.atan2(z - M, x - M), off = ang - Math.round(ang / BAY) * BAY, s = Math.abs(off * 50.6), edge = Math.abs(9.94 - s); // s: blocks from the middle of a bay
+    // Three rows of pointed windows in every bay: a tall pair of lights with a frame round them.
+    const window = (y: number) => { for (const [lo, hi] of [[G + 8, G + 24], [G + 29, G + 45], [G + 50, G + 63]]) { if (y < lo - 1 || y > hi + 1) continue; const up = hi - y, w = Math.min(4.2, up < 6 ? 0.6 + Math.sqrt(Math.max(0, up)) * 1.5 : 4.2); if (s > w + 1.1) return 0; if (y < lo || y > hi || s > w) return 2; return s < 0.6 || (y - lo) % 6 === 5 ? 3 : 1; } return 0; };
+    for (let y = G; y <= RIM + 3; y++) {
+      const w = window(y), pier = edge < 1.7;
+      if (r < 50.6) p(x, y, z, y > RIM ? DARK : w === 1 ? 'orange_glass' : w === 3 ? DARK : rock(x, y, z));
+      else if (r < 51.6) { if (y <= RIM && (w === 2 || pier || (y - G) % 22 === 4)) p(x, y, z, w === 2 ? TRIM : pier ? rock(x, y, z) : TRIM); }
+      // Buttresses, thinner in steps as they go up.
+      else if (pier && y < RIM - 4 && r < (y < G + 22 ? 56.8 : y < G + 44 ? 55.2 : 53.8)) p(x, y, z, edge < 0.7 && r > 53 ? TRIM : rock(x, y, z));
+      // The top hangs over the wall.
+      if (r >= 50.6 && y > RIM - 5 && y <= RIM && r < 50.6 + (y - RIM + 5) * 0.75) p(x, y, z, y === RIM ? TRIM : (Math.floor(s) & 1) && y < RIM - 1 ? DARK : rock(x, y, z));
+      if (y > RIM && r >= 52.4 && r < 54.4 && (y < RIM + 2 || Math.floor(s + 0.5) % 4 < 2)) p(x, y, z, TRIM);
+      if (y > RIM && r < 52.4 && r >= 49.6) wipe(x, y, z);
+    }
+    // Pinnacles on the buttresses.
+    if (edge < 2.4) for (let y = RIM + 1; y < RIM + 16; y++) { const k = y - RIM, R = k < 6 ? 2 : 2 - (k - 5) * 0.22, d = Math.hypot(r - 53.4, edge); if (d < R) p(x, y, z, k === 6 ? TRIM : k > 13 ? GLOW : k > 6 ? DARK : rock(x, y, z)); }
+  });
+
+  // ---- Sorting places ----
+  const slice = (a: number, u: number, v: number, y: number, show: string) => {
+    const out = (a + 2) & 3, q = (d: number, dy: number, id: string, f = 0, h = 0) => put(a, u - d, v, y + dy, id, f, h);
+    q(0, 1, TORCH, a, 1); q(0, 2, 'hopper', out, 1); q(0, 3, 'hopper', out, 1);
+    q(-1, 1, BASE); q(-1, 2, BASE); q(-1, 3, 'comparator', a, 0);
     for (const d of [-2, -3]) { q(d, 1, REP, out, 0); q(d, 2, BASE); q(d, 3, DUST); }
     q(-4, 1, BASE); q(-4, 2, DUST); q(1, 3, show);
     return out;
   };
-  /** The steps of the round line from hall a to the next one. */
-  const bend = (a: number) => { const c: [number, number][] = []; let u = 14, v = 6; c.push(at(a, u, v)); while (u > 6) { v++; c.push(at(a, u, v)); u--; c.push(at(a, u, v)); } return c; };
-  const line = (cells: [number, number][], y: number, down = false) => cells.forEach(([x, z], i) => {
-    const n = cells[i + 1]; if (!n) { p(x, y, z, 'hopper', N, down ? 0 : 1); return; }
-    p(x, y, z, 'hopper', n[1] < z ? N : n[0] > x ? E : n[1] > z ? S : W, 1);
-  });
-  const hallLoop = (a: number) => {
-    const c: [number, number][] = [];
-    for (let u = T.first; u <= last; u++) c.push(at(a, u, -6)); for (let v = -6; v <= 6; v++) c.push(at(a, endU, v)); for (let u = last; u >= T.first; u--) c.push(at(a, u, 6));
+  for (let t = 0; t < turns; t++) for (let a = 0; a < 4; a++) {
+    SLOTS.forEach((c, n) => {
+      const y = level(t, a, c.v), item = AUTO[t * PER_TURN + a * PER_SIDE + n], o = slice(a, c.u, c.v, y, item ? displayBlock(item[0]) : WHITE);
+      put(a, c.u - 1, c.v, y + 2, 'barrel'); put(a, c.u - 1, c.v, y + 1, 'hopper', o, 1); put(a, c.u - 2, c.v, y + 1, 'barrel');
+      put(a, c.u - 1, c.v, y + 4, WOOD);
+      for (let i = 5; i < 8; i++) put(a, c.u - 1, c.v, y + i, i === 5 ? 'dark_oak_planks' : WHITE);
+    });
+    for (const c of COLS) if (c.pillar) {
+      const y = level(t, a, c.v), lo = Math.min(c.u, c.u2) - 2, hi = Math.max(c.u, c.u2) + 4;
+      for (let u = lo; u <= hi; u++) for (let i = 1; i < 9; i++) if (i < 8 || STEPS.includes(c.v)) put(a, u, c.v, y + i, u < Math.max(c.u, c.u2) ? (i === 4 && u === lo ? GLOW : LOG) : STONE);
+    }
+    // Corner between two quarters: a thick trunk.
+    const y = level(t, a, T.reach);
+    for (let u = 29; u <= 36; u++) for (let v = 29; v <= 36; v++) {
+      const [x, z] = at(a, u, v), r = Math.hypot(u, v); if (r < 43.5 || r >= 49.6) continue;
+      for (let i = 1; i < 8; i++) if (empty(x, y + i, z)) p(x, y + i, z, r < 45 ? (i === 4 ? GLOW : LOG) : STONE);
+    }
+  }
+
+  // ---- The line: from the lift at the top, down the whole spiral ----
+  type C = [number, number, number];
+  const run = (y4: (a: number, v: number) => number, from: number, to: number) => {
+    const c: C[] = [], add = (a: number, u: number, v: number, y: number) => { const [x, z] = at(a, u, v); c.push([x, y, z]); };
+    for (let a = from; a >= to; a--) {
+      for (let i = COLS.length - 1; i >= 0; i--) {
+        const k = COLS[i], hi = y4(a, k.v + 0.5), low = y4(a, k.v);
+        if (!k.pillar) { add(a, k.u, k.v, low); continue; }
+        const d = Math.sign(k.u - k.u2); for (let u = k.u2; u !== k.u + d; u += d) add(a, u, k.v, hi);
+        if (hi !== low) add(a, k.u, k.v, low);
+      }
+      if (a > to) { const u = COLS[0].u, y = y4(a, -T.reach); for (let v = T.reach + 1; v <= u; v++) add(a, u, -v, y); for (let w = u - 1; w > T.reach; w--) add(a, w, -u, y); }
+    }
     return c;
   };
+  const lay = (c: C[], down: boolean) => c.forEach(([x, y, z], i) => {
+    const n = c[i + 1]; if (!n) { p(x, y, z, 'hopper', N, down ? 0 : 1); return; }
+    if (n[1] < y) p(x, y, z, 'hopper', N, 0); else p(x, y, z, 'hopper', n[2] < z ? N : n[0] > x ? E : n[2] > z ? S : W, 1);
+  });
+  // The spiral as one long row of quarters. Quarter q of the row is turn q / 4, side q % 4.
+  const all: C[] = []; { const u = COLS[0].u, y = level(turns - 1, 3, T.reach) + 4; for (const v of [31, 30]) { const [x, z] = at(3, u, v); all.push([x, y, z]); } }
+  all.push(...run((q, v) => level(q >> 2, q & 3, v) + 4, turns * 4 - 1, 0));
+  { const [x, z] = at(0, COLS[0].u, -30); for (let y = G + 4; y > 4; y--) all.push([x, y, z]); }
+  // Unsorted barrels in the cellar.
+  { const [x, z] = at(0, COLS[0].u, -30); for (let i = 0; i < 9; i++) all.push([x, 4, z + i]); lay(all, true); for (let i = 1; i < 9; i++) { p(x, 3, z + i, 'hopper', N, 0); p(x, 2, z + i, 'barrel'); p(x, 1, z + i, LOG); } }
 
-  // ---- The round middle, floor by floor ----
-  for (let f = 1; f <= T.floors + 1; f++) {
-    const y = floorY(f), roof = f > T.floors;
-    disc(15.7, (x, z, q) => {
-      if (!inHub(x, z)) return;
-      const dx = Math.abs(x - M), dz = Math.abs(z - M), k = LOOK[near(x, z)], diag = Math.abs(dx - dz) < 2;
-      if (f > 1 && q < 8) return;
-      // Floor: rings and rays in the colours of the four halls.
-      const starRay = Math.min(dx, dz) < Math.max(0, 1.6 + (8 - q) * 0.35), ring = Math.abs(q - 8.4) < 0.6 || Math.abs(q - 12.4) < 0.5;
-      p(x, y, z, q < 3.2 ? k.glass : ring ? k.key : f === 1 && q < 8 ? (starRay ? k.line : diag ? 'gold_block' : 'blackstone') : diag ? PALE : (x + z) % 2 ? STONE : k.floor);
-    });
-    if (roof) break;
-    // Wall with pillars. The halls stay open.
-    disc(15.7, (x, z, q) => {
-      if (!inHub(x, z) || q < 14) return;
-      const dx = Math.abs(x - M), dz = Math.abs(z - M), side = Math.min(dx, dz), k = LOOK[near(x, z)];
-      if (side < 4) { p(x, y + 6, z, k.second); if (side === 3) p(x, y + 5, z, k.second); return; }
-      const pillar = side === 4 || side === 5;
-      for (let i = 1; i < 7; i++) p(x, y + i, z, pillar ? (i === 4 ? k.light : k.main) : i === 1 || i === 6 ? k.second : i === 5 ? k.key : Math.abs(dx - dz) < 2 ? k.glass : STONE);
-    });
-    // Balcony rail round the open middle.
-    if (f > 1) disc(9, (x, z, q) => { if (q >= 8) p(x, y + 1, z, (x + z) % 4 === 0 ? 'lantern' : 'dark_oak_fence'); });
-  }
-  // Eight glowing pillars from the ground to the dome.
-  for (let i = 0; i < 8; i++) {
-    const t = ((i + 0.5) * Math.PI) / 4, x = M + Math.round(Math.cos(t) * 7.4), z = M + Math.round(Math.sin(t) * 7.4), k = LOOK[near(x, z)];
-    for (let y = G + 1; y <= top; y++) p(x, y, z, (y - G) % 7 === 0 ? k.key : (y - G) % 7 > 4 || (y - G) % 7 < 3 ? k.glass : k.light);
-  }
+  // ---- Item lift and input. i counts south from the lift, j counts east. ----
+  const lx = M - 31, lz = M - 31, ly = level(turns - 1, 3, T.reach) + 5;
+  const m = (i: number, j: number, y: number, id: string, f = 0, h = 0) => p(lx + j, y, lz + i, id, f, h);
+  for (let y = G + 1; y <= ly + 1; y++) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, 1], [0, -1]]) if (y > G + 1 || (!i && !j)) m(i, j, y, i || j ? GLASS : y === G + 1 ? 'soul_sand' : y > ly ? GLASS : 'water');
+  m(0, -1, ly - 1, 'hopper', W, 1); wipe(lx - 1, ly, lz); for (const [i, j] of [[-1, -1], [1, -1], [0, -2]]) m(i, j, ly, GLASS);
+  // Clear the space round the input, under the gallery.
+  for (let i = 1; i < 8; i++) for (let j = -1; j < 5; j++) for (let y = G + 1; y < G + 6; y++) wipe(lx + j, y, lz + i);
+  for (let y = G + 2; y < G + 6; y++) m(1, 0, y, GLASS);
+  for (let i = 1; i < 5; i++) { m(i, 0, G + 4, 'barrel'); m(i, 0, G + 3, 'hopper', N, i === 1 ? 0 : 1); }
+  for (const i of [5, 6]) { m(i, 0, G + 3, 'hopper', N, 1); m(i, 0, G + 4, 'shulker_box'); m(i, 0, G + 1, LOG); m(i, 0, G + 2, LOG); }
+  m(1, 0, G + 2, 'dropper', N); m(1, 0, G + 1, BASE);
+  m(1, 1, G + 1, BASE); m(1, 1, G + 2, 'comparator', E, 1);
+  for (const [i, j] of [[1, 2], [3, 2], [3, 1], [2, 1]]) { m(i, j, G + 1, BASE); m(i, j, G + 2, DUST); }
+  m(2, 2, G + 1, BASE); m(2, 2, G + 2, REP, S, 0); m(3, 0, G + 1, DUST); m(2, 0, G + 1, REP, N, 0);
+  m(4, 1, G + 3, BASE); m(4, 1, G + 4, 'comparator', E, 0); m(4, 2, G + 4, 'redstone_lamp');
 
-  // ---- The four halls ----
-  for (let f = 1; f <= T.floors; f++) {
-    const y = floorY(f);
-    for (let a = 0; a < 4; a++) {
-      const k = LOOK[a];
-      for (let u = 15; u <= endU + 1; u++) for (let v = -12; v <= 12; v++) {
-        const w = Math.abs(v), rib = u % 6 === 3;
-        put(a, u, v, y, w > 3 ? (w === 12 && !rib ? k.main : k.second) : w === 3 ? k.line : u % 6 === 0 && v === 0 ? 'crafting_table' : (u + w) % 6 === 3 ? k.light : (u + w) % 6 === 2 || (u + w) % 6 === 4 ? k.key : k.floor);
-      }
-      for (let u = T.first; u <= last; u++) for (const s of [-1, 1]) {
-        const n = u - T.first + 1, item = AUTO[(f - 1) * PER_FLOOR + (a * 2 + (s > 0 ? 1 : 0)) * T.run + n - 1], rib = u % 6 === 3;
-        const o = slice(a, s, u, y, item ? displayBlock(item[0]) : 'light_gray_concrete');
-        put(a, u, s * 5, y + 2, 'barrel'); put(a, u, s * 5, y + 1, 'hopper', o, 1); put(a, u, s * 4, y + 1, 'barrel');
-        // Arched ceiling with ribs.
-        put(a, u, s * 5, y + 4, rib ? k.light : k.second); put(a, u, s * 5, y + 5, rib ? k.key : k.main);
-        put(a, u, s * 4, y + 5, rib ? k.second : k.stair, (o + 2) & 3, 1); put(a, u, s * 4, y + 6, k.main);
-        put(a, u, s * 3, y + 6, rib ? k.second : k.stair, (o + 2) & 3, 1); put(a, u, s * 5, y + 6, k.main);
-        if (rib && s > 0) { put(a, u, 0, y + 6, 'lantern', 0, 1); }
-        // Outside wall: tall coloured windows between buttresses.
-        for (let i = 1; i < 7; i++) { put(a, u, s * 11, y + i, rib ? k.second : u % 6 === 0 && i > 1 && i < 6 ? k.glass : i === 6 ? k.key : k.main); if (rib) put(a, u, s * 12, y + i, i === 6 ? k.key : k.second); }
-        if (rib) put(a, u, s * 9, y, k.light);
-      }
-      // Both ends of the machine rooms, and a big window at the end of the hall.
-      for (let i = 1; i < 7; i++) for (let v = -11; v <= 11; v++) {
-        const w = Math.abs(v);
-        if (w > 3) { put(a, endU, v, y + i, w > 6 || i > 4 ? k.main : k.second); if (w > 5) put(a, 14, v, y + i, i === 5 ? k.key : k.main); }
-        const round = Math.hypot(v, i - 3.2) < 3.4;
-        put(a, endU + 1, v, y + i, w === 11 ? k.second : round ? ((v + i) % 3 ? k.glass : GLASS) : w === 4 ? k.key : k.main);
-      }
-      for (let v = -3; v <= 3; v++) put(a, endU, v, y + 6, k.second);
-    }
+  // ---- Water lifts for players, just inside the rail ----
+  for (const [a, bottom] of [[0, 'soul_sand'], [2, 'magma']] as [number, string][]) {
+    const stops = [0, G, ...Array.from({ length: turns }, (_, t) => level(t, a, 0))], end = stops[stops.length - 1] + 3;
+    put(a, 34, 0, 0, bottom);
+    for (let y = 1; y <= end; y++) { put(a, 34, 0, y, y === end ? GLASS : 'water'); if (y < end) for (const [u, v] of [[33, 0], [34, 1], [34, -1], [35, 0]]) put(a, u, v, y, GLASS); }
+    for (const y of stops) { const u = y === G ? 33 : 35; for (const i of [1, 2]) put(a, u, 0, y + i, 'oak_fence_gate', a, 1); if (y) put(a, u, 0, y, y === G ? 'stone_bricks' : LOG); }
   }
 
-  // ---- The sorting line: round all four halls on each floor, then down ----
-  const NW = bend(3);
-  for (let f = T.floors; f >= 1; f--) {
-    const y = floorY(f), from = f + 1, cells = NW.slice(from);
-    for (let a = 0; a < 4; a++) { cells.push(...hallLoop(a)); if (a < 3) cells.push(...bend(a)); }
-    cells.push(...NW.slice(0, from));
-    line(cells, y + 4, true);
-    const [x, z] = NW[from - 1];
-    for (let i = 3; i > (f > 1 ? -3 : -8); i--) p(x, y + i, z, 'hopper', N, 0);
-  }
-  // Input of each floor, on the round wall.
-  const [ix, iz] = [M - 8, M - 11];
-  for (let f = 1; f <= T.floors; f++) { p(ix, floorY(f) + 4, iz, 'hopper', W, 1); p(ix, floorY(f) + 5, iz, 'barrel'); }
-
-  // ---- Unsorted barrels in the basement, at the end of the line ----
-  const [ux, uz] = NW[1];
-  p(ux, G - 8, uz, 'hopper', E, 1); for (let x = ux + 1; x < ux + 9; x++) { p(x, G - 8, uz, 'hopper', x < ux + 8 ? E : N, x < ux + 8 ? 1 : 0); p(x, G - 9, uz, 'hopper', N, 0); p(x, G - 10, uz, 'barrel'); p(x, G - 11, uz, STONE); }
-
-  // ---- Item lift and input ----
-  const lx = M - 11, lz = M - 7, ly = floorY(T.floors) + 5;
-  p(lx, G + 1, lz, 'soul_sand');
-  const tube = (x: number, y: number, z: number) => { if (b.get(x, y, z)?.id !== 'hopper') p(x, y, z, GLASS); };
-  for (let y = G + 2; y <= ly; y++) { p(lx, y, lz, 'water'); for (const [dx, dz] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) if (!(dz === -1 && y >= ly - 1)) tube(lx + dx, y, lz + dz); }
-  wipe(lx, ly, lz - 1); p(lx, ly - 1, lz - 1, 'hopper', N, 1);
-  for (const [dx, dz] of [[-1, -1], [1, -1], [0, -2]]) p(lx + dx, ly, lz + dz, GLASS); p(lx, ly + 1, lz, GLASS); p(lx, ly + 1, lz - 1, GLASS);
-  const c = lx + 1;
-  for (let x = c; x < c + 4; x++) { p(x, G + 4, lz, 'barrel'); p(x, G + 3, lz, 'hopper', x === c ? N : W, x === c ? 0 : 1); }
-  for (const x of [c + 4, c + 5]) { p(x, G + 3, lz, 'hopper', W, 1); p(x, G + 4, lz, 'shulker_box'); p(x, G + 1, lz, STONE); p(x, G + 2, lz, 'gold_block'); }
-  p(c, G + 2, lz, 'dropper', W); p(c, G + 1, lz, BASE);
-  // Clock: it only runs while there is something in the dropper.
-  p(c, G + 1, lz + 1, BASE); p(c, G + 2, lz + 1, 'comparator', S, 1);
-  for (const [x, z] of [[c, 2], [c + 2, 2], [c + 2, 1], [c + 1, 1]]) { p(x, G + 1, lz + z, BASE); p(x, G + 2, lz + z, DUST); }
-  p(c + 1, G + 1, lz + 2, BASE); p(c + 1, G + 2, lz + 2, REP, E, 0);
-  p(c + 2, G + 1, lz, DUST); p(c + 1, G + 1, lz, REP, W, 0);
-  p(c + 3, G + 3, lz + 1, BASE); p(c + 3, G + 4, lz + 1, 'comparator', S, 0); p(c + 3, G + 4, lz + 2, 'redstone_lamp');
-
-  // ---- Lifts for players: up beside the Ocean hall, down beside the End hall ----
-  for (const [x, bottom, s] of [[M + 11, 'soul_sand', -1], [M - 11, 'magma', 1]] as [number, string, number][]) {
-    const z = M + 6;
-    p(x, 0, z, bottom);
-    const floors = [0, 1, 2, 3, 4, 5].map((f) => (f ? floorY(f) : 0));
-    for (let y = 1; y <= floorY(T.floors) + 3; y++) { p(x, y, z, 'water'); for (const [dx, dz] of [[-s, 0], [0, 1], [0, -1], [s, 0]]) p(x + dx, y, z + dz, GLASS); }
-    for (const y of floors) { for (const i of [1, 2]) p(x + s, y + i, z, 'oak_fence_gate', E, 1); if (y) p(x + s, y, z, 'gold_block'); }
-    p(x, floorY(T.floors) + 4, z, GLASS);
-  }
-
-  // ---- Corner towers ----
-  const R = 9.5;
-  const tower = (sx: number, sz: number, k: (typeof LOOK)[number], k2: (typeof LOOK)[number]) => {
-    const cx = M + sx * 21, cz = M + sz * 21, q = (x: number, z: number) => Math.hypot(x - cx, z - cz);
-    for (let x = cx - 10; x <= cx + 10; x++) for (let z = cz - 10; z <= cz + 10; z++) {
-      const d = q(x, z); if (d >= R + 0.5) continue;
-      p(x, G, z, d < 2.5 ? k.key : Math.abs(d - 5) < 0.6 ? k2.line : (x + z) % 2 ? STONE : k.floor);
-      if (d >= R - 0.5) for (let i = 1; i < 9; i++) { const post = (Math.round((Math.atan2(z - cz, x - cx) / Math.PI) * 12) + 24) % 3 === 0; p(x, G + i, z, i === 8 ? k.key : post ? k.main : i > 2 && i < 7 ? (i % 2 ? k.glass : k2.glass) : k2.main); }
-      // Pointed roof.
-      const h = Math.floor((R + 0.5 - d) * 1.25); for (let i = Math.max(0, h - 2); i <= h; i++) p(x, G + 9 + i, z, i === h && d < 1 ? k.light : d < 1 ? k.key : (Math.floor(h / 3) % 2 ? k.second : k2.second));
-    }
-    // Covered way from the round hall.
-    for (let i = 10; i < 15; i++) for (let j = -3; j <= 3; j++) {
-      const x = M + sx * (i + Math.ceil(j / 2)), z = M + sz * (i - Math.floor(j / 2)), open = Math.abs(j) < 3;
-      if (!open) continue;
-      p(x, G, z, k.line); for (let y = 1; y < 4; y++) wipe(x, G + y, z); if (b.get(x, G + 5, z) === undefined) p(x, G + 5, z, i % 2 ? k.light : k.second);
-    }
-    return [cx, cz];
-  };
-  const [ax, az] = tower(-1, -1, LOOK[0], LOOK[3]), [bx, bz] = tower(1, -1, LOOK[3], LOOK[1]), [dx, dz] = tower(1, 1, LOOK[1], LOOK[2]), [ex, ez] = tower(-1, 1, LOOK[2], LOOK[0]);
-  // Smelter: 12 furnaces, two inputs on top, one output below.
+  // ---- Garden places ----
+  const spots = [[-17, -17], [17, -17], [17, 17], [-17, 17]].map(([x, z]) => [M + x, M + z]);
+  for (const [cx, cz] of spots) for (let x = -8; x < 9; x++) for (let z = -8; z < 9; z++) { const d = Math.hypot(x, z); if (d < 8.6) { p(cx + x, G, cz + z, d > 7.6 ? LOG : (x + z) % 2 ? 'stone_bricks' : STONE); if (!empty(cx + x, G + 1, cz + z)) wipe(cx + x, G + 1, cz + z); } }
+  const [[ax, az], [bx, bz], [dx, dz], [ex, ez]] = spots;
   for (let i = -6; i < 6; i++) {
-    const x = ax + i, z = az - 4;
+    const x = ax + i, z = az - 3;
     p(x, G + 1, z, 'hopper', E, 1); p(x, G + 2, z, 'furnace', S); p(x, G + 3, z, 'hopper', N, 0); p(x, G + 4, z, 'hopper', i < 5 ? E : N, i < 5 ? 1 : 0);
-    p(x, G + 1, z - 1, 'nether_bricks'); p(x, G + 2, z - 1, 'hopper', S, 1); p(x, G + 3, z - 1, 'hopper', i > -6 ? W : N, i > -6 ? 1 : 0);
+    p(x, G + 1, z - 1, 'stone_bricks'); p(x, G + 2, z - 1, 'hopper', S, 1); p(x, G + 3, z - 1, 'hopper', i > -6 ? W : N, i > -6 ? 1 : 0);
   }
-  p(ax - 7, G + 4, az - 4, 'hopper', E, 1); p(ax - 7, G + 5, az - 4, 'barrel'); p(ax + 6, G + 3, az - 5, 'hopper', W, 1); p(ax + 6, G + 4, az - 5, 'barrel');
-  p(ax + 6, G + 1, az - 4, 'chest', S); p(ax + 7, G + 1, az - 4, 'chest', S);
-  // Portals.
-  for (let i = -4; i < 5; i++) for (let j = 0; j < 7; j++) p(bx + i, G + j, bz - 5, Math.abs(i) === 4 || j === 0 || j === 6 ? 'obsidian' : 'nether_portal');
-  for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) if (Math.abs(i) + Math.abs(j) < 4) p(bx + 2 + i, G, bz + 3 + j, Math.max(Math.abs(i), Math.abs(j)) === 2 ? 'green_concrete' : 'black_concrete');
-  // Workshop: enchanting in the middle, stations and quick access round it.
+  p(ax - 7, G + 4, az - 3, 'hopper', E, 1); p(ax - 7, G + 5, az - 3, 'barrel'); p(ax + 6, G + 3, az - 4, 'hopper', W, 1); p(ax + 6, G + 4, az - 4, 'barrel');
+  p(ax + 6, G + 1, az - 3, 'chest', S); p(ax + 7, G + 1, az - 3, 'chest', S);
+  for (let i = -4; i < 5; i++) for (let j = 0; j < 7; j++) { p(bx + i, G + j, bz - 4, Math.abs(i) === 4 || j === 0 || j === 6 ? 'obsidian' : 'nether_portal'); }
+  for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) if (Math.abs(i) + Math.abs(j) < 4) p(bx + i, G, bz + 3 + j, Math.max(Math.abs(i), Math.abs(j)) === 2 ? 'green_concrete' : 'black_concrete');
   p(dx, G + 1, dz, 'enchanting_table');
-  for (let x = -2; x < 3; x++) for (let z = -2; z < 3; z++) if (Math.max(Math.abs(x), Math.abs(z)) === 2 && !(x === -2 && z === -2) && !(x === -1 && z === -2) && !(x === -2 && z === -1)) p(dx + x, G + 1, dz + z, 'bookshelf');
-  ['crafting_table', 'smithing_table', 'grindstone', 'stonecutter', 'loom', 'cartography_table', 'anvil', 'brewing_stand', 'cauldron', 'blast_furnace', 'smoker', 'ender_chest'].forEach((id, i) => p(dx - 5 + i, G + 1, dz + (i < 6 ? 6 : 6), id, N));
-  ['cobblestone', 'oak_planks', 'oak_log', 'glass', 'stone', 'dirt', 'sand', 'coal_block', 'iron_block', 'white_wool'].forEach((id, i) => { const z = dz - 5 + i, x = dx + 6; p(x, G + 1, z, 'barrel'); p(x, G + 2, z, 'hopper', N, 0); p(x, G + 3, z, 'barrel'); p(x, G + 4, z, id); });
-  // Music, seats, shulker loading and the anvil shaft.
+  for (let x = -2; x < 3; x++) for (let z = -2; z < 3; z++) if (Math.max(Math.abs(x), Math.abs(z)) === 2 && !(x < 0 && z < 0 && x + z < -2)) p(dx + x, G + 1, dz + z, 'bookshelf');
+  ['crafting_table', 'smithing_table', 'grindstone', 'stonecutter', 'loom', 'cartography_table', 'anvil', 'brewing_stand', 'cauldron', 'blast_furnace', 'smoker', 'ender_chest'].forEach((id, i) => p(dx - 6 + i, G + 1, dz + 5, id, N));
+  ['cobblestone', 'oak_planks', 'oak_log', 'glass', 'stone', 'dirt', 'sand', 'coal_block', 'iron_block'].forEach((id, i) => { const z = dz - 5 + i, x = dx + 5; p(x, G + 1, z, 'barrel'); p(x, G + 2, z, 'hopper', N, 0); p(x, G + 3, z, 'barrel'); p(x, G + 4, z, id); });
   p(ex, G + 1, ez, 'jukebox'); for (const [x, z, f] of [[-3, 0, W], [3, 0, E], [0, 3, S], [0, -3, N]]) for (let j = -1; j < 2; j++) p(ex + x + (z ? j : 0), G + 1, ez + z + (x ? j : 0), 'dark_oak_stairs', f);
   for (const x of [-4, -2]) { p(ex + x, G + 3, ez + 6, 'barrel'); p(ex + x, G + 2, ez + 6, 'hopper', N, 0); p(ex + x, G + 1, ez + 6, 'shulker_box'); }
-  for (const [x, z] of [[2, 7], [4, 7], [3, 8]]) for (let i = 1; i < 6; i++) p(ex + x, G + i, ez + z, GLASS); p(ex + 3, G, ez + 7, 'iron_block');
+  for (const [x, z] of [[2, 6], [4, 6], [3, 7]]) for (let i = 1; i < 6; i++) p(ex + x, G + i, ez + z, GLASS); p(ex + 3, G, ez + 6, 'iron_block');
 
-  // ---- Basement ----
-  for (let x = M - 17; x <= M + 17; x++) for (let z = M - 17; z <= M + 17; z++) if (inHub(x, z)) {
-    const q = r(x, z), k = LOOK[near(x, z)]; p(x, 0, z, Math.abs(q - 10) < 0.6 ? k.light : Math.abs(q - 12) < 0.6 ? k.line : STONE);
-    if (q >= 14 && Math.min(Math.abs(x - M), Math.abs(z - M)) > 3) for (let y = 1; y < G; y++) if (!b.get(x, y, z)) p(x, y, z, y % 4 === 3 ? k.second : STONE);
+  // ---- Beacon, south of the middle, so its light has a free way up ----
+  for (let l = 0; l < 4; l++) for (let x = -4 + l; x <= 4 - l; x++) for (let z = -4 + l; z <= 4 - l; z++) p(M + x, G + 1 + l, M + 23 + z, 'iron_block');
+  p(M, G + 5, M + 23, 'beacon');
+
+  // ---- The dragon's keep: a slim tower that rises out of the garden and opens into a perch ----
+  const F = 104;
+  round(0, 21, (x, z, r) => {
+    const ang = Math.atan2(z - M, x - M), B = Math.PI / 4, off = Math.abs(ang - Math.round(ang / B) * B) * 11, side = Math.min(Math.abs(x - M), Math.abs(z - M));
+    for (let y = G + 1; y <= F + 1; y++) {
+      const R = y < F - 13 ? 11.4 : y > F - 2 ? 19.6 : 11.4 + Math.pow((y - F + 13) / 12, 1.5) * 8.4, rib = off > 3.2;
+      if (y > F) { if (r > 18.4 && r < 19.6 && Math.floor(ang * 14) % 2 === 0 && false) p(x, y, z, TRIM); continue; }
+      if (r > R + (rib && y < F - 13 ? 0.8 : 0)) continue;
+      if (y === F) { p(x, y, z, r > 18.2 ? TRIM : r > 3 && crack([x, 0, z], 9, 8) < 0.9 ? 'magma' : dice(x, y, z) < 0.6 ? 'stone_bricks' : 'cobblestone'); continue; }
+      const inner = y < F - 3 && r < Math.min(R, 11.4) - 1.7;
+      if (inner) { if ((y - G) % 14 === 0 && !(Math.abs(x - M) < 1 && z === M + 1)) p(x, y, z, (Math.round(r) === 5 && (x + z) % 3 === 0) ? GLOW : 'dark_oak_planks'); continue; }
+      const h = (y - G) % 28, w = h > 6 && h < 24 ? Math.min(1.9, (24 - h) * 0.45) : 0, door = side < 2 && y < G + 5;
+      if (door) continue;
+      p(x, y, z, y > F - 13 ? (rib || (y - F) % 4 === 0 ? TRIM : rock(x, y, z)) : off < w && y < F - 14 ? 'orange_glass' : rib ? DARK : off < w + 1 && w ? TRIM : rock(x, y, z));
+    }
+  });
+  for (let y = G + 1; y < F; y++) p(M, y, M, LOG);
+  for (let y = G + 1; y <= F; y++) p(M, y, M + 1, 'ladder', N);
+  // Flying buttresses carry the keep from the ring.
+  for (let k = 0; k < 8; k++) {
+    const A = Math.PI / 8 + (k * Math.PI) / 4, cx = Math.cos(A), cz = Math.sin(A);
+    for (let u = 9; u < 50; u += 0.4) for (const c of [-1, -0.4, 0.4, 1]) {
+      const t = (u - 11) / 38, hi = 97 - 13 * t, lo = Math.max(hi - 9 + 6 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 0), x = Math.round(M + cx * u - cz * c), z = Math.round(M + cz * u + cx * c);
+      for (let y = Math.round(lo); y <= hi; y++) if (empty(x, y, z)) p(x, y, z, y > hi - 1 ? TRIM : rock(x, y, z));
+    }
   }
+
+  // ---- The lava dragon ----
+  dragon({
+    b, put: (x, y, z, id) => p(x, y, z, id), x: M, z: M, floor: F, ground: G, facing: Math.PI * 0.75, scale: 1.25,
+    tail: [[29, F + 23, 0], [40, F + 12, 0], [50, F - 4, 1], [58, F - 18, 2], [62, F - 36, 5], [62, F - 53, 9], [66, F - 67, 15], [75, F - 73, 22], [85, F - 68, 27], [89, F - 58, 28]],
+    free: (x, _y, z) => Math.hypot(x - M, z - M - 23) > 2,
+  }, { hide: ['red_concrete', 'red_concrete', 'nether_bricks', 'nether_bricks', 'black_terracotta', 'black_concrete'], belly: ['red_terracotta', 'brown_terracotta', 'black_terracotta'], seam: 'orange_terracotta', glow: ['yellow_concrete', 'glowstone', 'orange_concrete'], wing: ['black_concrete', 'black_terracotta', 'nether_bricks', 'black_terracotta', 'red_terracotta', 'orange_terracotta', 'orange_concrete'], horn: ['gray_concrete', 'blackstone', 'black_concrete'], claw: 'black_concrete', eye: 'glowstone', mouth: 'red_concrete', seed: 3 });
+
+  // ---- Cellar ----
   const by = 7;
+  round(34, 50.6, (x, z, r) => {
+    const w = where(x, z); p(x, 0, z, Math.abs(r - 39) < 0.55 && (w.v + 60) % 3 === 0 ? GLOW : r < 41 ? WOOD : 'cobbled_deepslate');
+    if (r < 35 || r >= 49.6) for (let y = 1; y < G; y++) if (empty(x, y, z) || (r < 35 && !['water', 'glass', 'oak_fence_gate'].includes(b.get(x, y, z)!.id))) p(x, y, z, STONE);
+  });
   for (let a = 0; a < 4; a++) {
-    const k = LOOK[a], bulk = a < 2, hi = bulk ? G : 6;
-    for (let u = 14; u <= endU + 1; u++) for (let v = -11; v <= 11; v++) {
-      const w = Math.abs(v), edge = w === 11 || u === endU + 1;
-      if (u === 14) { if (w > 3) for (let y = 1; y < G; y++) { const [x, z] = at(a, u, v); if (!b.get(x, y, z)) p(x, y, z, STONE); } continue; }
-      put(a, u, v, 0, w === 3 ? k.line : w === 0 && u % 3 === 0 ? k.light : (u + v) % 2 ? STONE : 'cobbled_deepslate');
-      if (edge) for (let y = 1; y < G; y++) put(a, u, v, y, STONE);
-      if (!bulk && w < 5 && !edge) put(a, u, v, 6, u % 6 === 3 && w === 0 ? k.light : STONE);
-    }
-    for (const s of [-1, 1]) for (let u = T.first; u <= last; u++) {
-      if (!bulk) {
-        const n = u - T.first, have = HAND.length - ((a - 2) * 2 + (s > 0 ? 1 : 0)) * 66;
-        for (let y = 1; y < 4; y++) put(a, u, s * 4, y, n < 22 && n * 3 + (3 - y) < have ? 'barrel' : k.second);
-        put(a, u, s * 4, 4, u % 6 === 3 ? k.light : k.key); put(a, u, s * 4, 5, k.second); for (let y = 1; y < hi; y++) put(a, u, s * 5, y, STONE);
-        continue;
-      }
-      const m = u - T.first, i = m >> 1;
-      for (let d = -4; d <= 0; d++) put(a, u, s * (6 - d), by, STONE);
-      for (let y = 1; y < G; y++) put(a, u, s * 5, y, STONE);
-      if (i >= 16) { for (let y = 1; y < G; y++) put(a, u, s * 4, y, y % 3 ? k.main : k.key); continue; }
-      const show = displayBlock(BULK[a * 32 + (s > 0 ? 16 : 0) + i]);
-      if (m % 2 === 0) {
-        const o = slice(a, s, u, by, show); put(a, u, s * 5, by + 2, 'hopper', o, 1);
-        for (const y of [9, 8, 7, 5, 3]) put(a, u, s * 4, y, 'hopper', N, 0); put(a, u, s * 4, 1, k.second); put(a, u, s * 4, by + 3, k.light); put(a, u, s * 4, by + 4, k.second);
+    for (const c of COLS) {
+      if (c.pillar) { for (let u = Math.min(c.u, c.u2) - 2; u <= Math.max(c.u, c.u2) + 4; u++) for (let y = 1; y < G; y++) put(a, u, c.v, y, u === Math.min(c.u, c.u2) - 2 ? (y === 4 ? GLOW : LOG) : STONE); continue; }
+      const n = SLOTS.indexOf(c), i = a * PER_SIDE + n;
+      if (a < 2 && i < BULK.length) {
+        const show = displayBlock(BULK[i]), o = (slice(a, c.u, c.v, by, show), (a + 2) & 3);
+        for (let d = -4; d <= 0; d++) put(a, c.u - d, c.v, by, STONE);
+        for (let y = 1; y < G; y++) if (y !== by + 3) put(a, c.u - 1, c.v, y, STONE);
+        put(a, c.u - 1, c.v, by + 2, 'hopper', o, 1); for (const y of [9, 8, 7, 5, 3]) put(a, c.u - 2, c.v, y, 'hopper', N, 0); for (const y of [2, 4, 6]) put(a, c.u - 2, c.v, y, 'barrel');
+        put(a, c.u - 2, c.v, 1, LOG); put(a, c.u - 2, c.v, 10, show); put(a, c.u - 2, c.v, 11, WOOD);
       } else {
-        for (const y of [1, 8, 9, 10, 11]) put(a, u, s * 4, y, y === 10 ? k.key : k.second); for (const y of [3, 5, 7]) put(a, u, s * 4, y, k.glass);
-        for (let y = by + 1; y < by + 4; y++) put(a, u, s * 6, y, STONE);
+        const k = a > 1 ? SHELF.indexOf(c) : -1, h = k < 0 ? -1 : (a - 2) * SHELF.length * 4 + k * 4;
+        for (let y = 1; y < G; y++) { put(a, c.u - 1, c.v, y, STONE); put(a, c.u - 2, c.v, y, h >= 0 && y < 5 && h + 4 - y < HAND.length ? 'barrel' : y === 5 ? LOG : y > 5 ? WHITE : WOOD); }
+        if (a === 1) for (const d of [0]) put(a, c.u - d, c.v, by + 3, STONE);
       }
-      for (const y of [2, 4, 6]) put(a, u, s * 4, y, 'chest', (a + (s < 0 ? 1 : 3)) & 3);
     }
+    for (let u = 29; u <= 36; u++) for (let v = 29; v <= 36; v++) { const [x, z] = at(a, u, v), r = Math.hypot(u, v); if (r > 43.5 && r < 49.6) for (let y = 1; y < G; y++) if (empty(x, y, z)) p(x, y, z, STONE); }
   }
-  // Bulk line: from the ground floor input, through the north and east basement halls.
-  const cells = [...NW.slice(9), ...hallLoop(0), ...bend(0), ...hallLoop(1), at(1, 14, 6)];
-  line(cells, by + 4, true); p(ix, by + 4, iz, 'hopper', W, 1); p(ix, G, iz, 'barrel');
-  { const [x, z] = at(1, 14, 6); for (let y = by + 3; y > 2; y--) p(x, y, z, 'hopper', N, 0); wipe(x, 1, z); p(x, 1, z, STONE); p(x, 2, z, 'barrel'); }
-  // Beacon in the middle, shining up through coloured glass.
-  for (let l = 0; l < 4; l++) for (let x = -4 + l; x <= 4 - l; x++) for (let z = -4 + l; z <= 4 - l; z++) p(M + x, 1 + l, M + z, 'iron_block');
-  p(M, 5, M, 'beacon');
-
-  // ---- Roofs ----
-  for (let a = 0; a < 4; a++) {
-    const k = LOOK[a];
-    for (let u = 15; u <= endU + 2; u++) {
-      if (u <= endU + 1) for (let v = -12; v <= 12; v++) put(a, u, v, top, Math.abs(v) === 12 ? k.key : u % 6 === 3 && v % 6 === 0 ? k.light : k.main);
-      const rib = u % 6 === 3;
-      for (let i = 0; i <= 12; i++) for (const s of [-1, 1]) { const v = 13 - i - 1; if (v === 0) { put(a, u, 0, top + i, rib ? k.light : k.key); continue; } put(a, u, s * v, top + i + (i ? 0 : 1), rib ? k.second : k.stair, ((a + (s < 0 ? 1 : 3)) & 3), 0); }
-      if (u === endU + 1) for (let i = 1; i < 12; i++) for (let v = -(12 - i) + 1; v < 12 - i; v++) put(a, u, v, top + i, Math.hypot(v, i - 4) < 3.3 ? ((v + i) % 2 ? k.glass : GLASS) : Math.hypot(v, i - 4) < 4.4 ? k.key : k.main);
-    }
+  // Way in: an arch through the outside wall in the south-east, under the gallery.
+  for (let x = 32; x < 41; x++) for (let z = 32; z < 41; z++) {
+    const r = Math.hypot(x, z), side = Math.abs(x - z); if (r < 49 || r >= 58 || side > 4) continue;
+    for (let y = G + 1; y < G + 5; y++) { const X = M + x, Z = M + z; if (side < 3 && y < G + 4) wipe(X, y, Z); else if (r >= 49.6 && r < 52.6) p(X, y, Z, y === G + 4 && !side ? GLOW : TRIM); }
   }
-  // Dome: coloured glass with eight ribs, on a round wall above the roofs.
-  for (let x = M - 16; x <= M + 16; x++) for (let z = M - 16; z <= M + 16; z++) {
-    const q = r(x, z), k = LOOK[near(x, z)], ddx = Math.abs(x - M), ddz = Math.abs(z - M), rib = Math.min(ddx, ddz) < 1 || Math.abs(ddx - ddz) < 1;
-    if (q >= 13.6 && q < 14.9) for (let y = 1; y < 13; y++) p(x, top + y, z, y === 12 || y === 1 ? k.key : (Math.round((Math.atan2(z - M, x - M) / Math.PI) * 16) + 32) % 2 && y > 2 && y < 11 ? k.glass : STONE);
-    for (let y = 0; y < 15; y++) { const d = Math.hypot(q, y * 1.05); if (d >= 13.6 && d < 14.7) { const yy = top + 13 + y; if (yy < T.height) p(x, yy, z, q < 2.2 ? k.glass : rib ? (y % 4 === 3 ? k.light : 'gold_block') : y % 5 === 4 ? k.key : k.glass); } }
-  }
-  for (let y = 6; y < T.height; y++) { const id = b.get(M, y, M)?.id; if (id && y > G) p(M, y, M, 'purple_glass'); }
+  // Bulk line, fed from the floor in the south-east.
+  const bulk: C[] = [31, 32, 33].map((u) => { const [x, z] = at(1, u, 30); return [x, by + 4, z] as C; });
+  bulk.push(...run(() => by + 4, 1, 0)); { const [x, z] = at(0, COLS[0].u, -T.reach); bulk.pop(); bulk.push([x, by + 4, z]); }
+  lay(bulk, false); { const [x, z] = at(1, 31, 30); p(x, G, z, 'barrel'); }
 });
